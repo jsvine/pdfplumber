@@ -75,6 +75,23 @@ POSITION_KEYS = {
 }
 
 
+def get_rotated_char_dir(char: T_obj) -> Optional[T_dir]:
+    """
+    For a rotated (non-upright) char, return the direction its glyphs advance
+    on the page, read from its text matrix: "btt" for text rotated
+    counter-clockwise, "ttb" for text rotated clockwise. Returns None if the
+    char has no matrix or does not run mostly vertically.
+    """
+    matrix = char.get("matrix")
+    if not matrix:
+        return None
+    a, b = matrix[0], matrix[1]
+    if abs(b) <= abs(a):
+        return None
+    # PDF space has y pointing up, so a positive b advances up the page.
+    return "btt" if b > 0 else "ttb"
+
+
 def validate_directions(line_dir: T_dir, char_dir: T_dir, suffix: str = "") -> None:
     valid_dirs = set(POSITION_KEYS.keys())
     if line_dir not in valid_dirs:
@@ -438,6 +455,7 @@ class WordExtractor:
         extra_attrs: Optional[List[str]] = None,
         split_at_punctuation: Union[bool, str] = False,
         expand_ligatures: bool = True,
+        autodetect_direction: bool = False,
     ):
         self.x_tolerance = x_tolerance
         self.y_tolerance = y_tolerance
@@ -465,6 +483,7 @@ class WordExtractor:
         validate_directions(self.line_dir, self.char_dir)
         validate_directions(self.line_dir_rotated, self.char_dir_rotated, "_rotated")
         self.extra_attrs = [] if extra_attrs is None else extra_attrs
+        self.autodetect_direction = autodetect_direction
 
         # Note: string.punctuation = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'
         self.split_at_punctuation = (
@@ -487,11 +506,27 @@ class WordExtractor:
 
         return self.char_dir if upright else self.char_dir_rotated
 
-    def merge_chars(self, ordered_chars: T_obj_list) -> T_obj:
+    def detect_char_dir(self, char: T_obj) -> Optional[T_dir]:
+        """
+        With autodetect_direction, the direction a rotated char's text runs
+        in, if it can be told from the char and fits line_dir_rotated.
+        Otherwise None, meaning the configured direction applies. Not used
+        with use_text_flow, which keeps the PDF's own character order.
+        """
+        if not self.autodetect_direction or self.use_text_flow or char["upright"]:
+            return None
+        char_dir = get_rotated_char_dir(char)
+        if char_dir is None or set(char_dir) == set(self.line_dir_rotated):
+            return None
+        return char_dir
+
+    def merge_chars(
+        self, ordered_chars: T_obj_list, direction: Optional[T_dir] = None
+    ) -> T_obj:
         x0, top, x1, bottom = objects_to_bbox(ordered_chars)
         doctop_adj = ordered_chars[0]["doctop"] - ordered_chars[0]["top"]
         upright = ordered_chars[0]["upright"]
-        char_dir = self.get_char_dir(upright)
+        char_dir = direction or self.get_char_dir(upright)
 
         word = {
             "text": "".join(
@@ -639,12 +674,12 @@ class WordExtractor:
             yield current_word
 
     def iter_chars_to_lines(
-        self, chars: T_obj_iter
+        self, chars: T_obj_iter, char_dir: Optional[T_dir] = None
     ) -> Generator[Tuple[T_obj_list, T_dir], None, None]:
         chars = list(chars)
         upright = chars[0]["upright"]
         line_dir = self.line_dir if upright else self.line_dir_rotated
-        char_dir = self.get_char_dir(upright)
+        char_dir = char_dir or self.get_char_dir(upright)
 
         line_cluster_key = get_line_cluster_key(line_dir)
         char_sort_key = get_char_sort_key(char_dir)
@@ -664,18 +699,27 @@ class WordExtractor:
     def iter_extract_tuples(
         self, chars: T_obj_iter
     ) -> Generator[Tuple[T_obj, T_obj_list], None, None]:
-        grouping_key = itemgetter("upright", *self.extra_attrs)
+        attrs_key = itemgetter("upright", *self.extra_attrs)
+
+        def grouping_key(char: T_obj) -> Tuple[Any, Optional[T_dir]]:
+            # With autodetect_direction, rotated text that runs one way is
+            # kept apart from rotated text that runs the other way.
+            return (attrs_key(char), self.detect_char_dir(char))
+
         grouped_chars = itertools.groupby(chars, grouping_key)
 
-        for keyvals, char_group in grouped_chars:
+        for (keyvals, detected_dir), char_group in grouped_chars:
             line_groups = (
                 [(char_group, self.char_dir)]
                 if self.use_text_flow
-                else self.iter_chars_to_lines(char_group)
+                else self.iter_chars_to_lines(char_group, detected_dir)
             )
             for line_chars, direction in line_groups:
                 for word_chars in self.iter_chars_to_words(line_chars, direction):
-                    yield (self.merge_chars(word_chars), word_chars)
+                    yield (
+                        self.merge_chars(word_chars, detected_dir),
+                        word_chars,
+                    )
 
     def extract_wordmap(self, chars: T_obj_iter) -> WordMap:
         return WordMap(list(self.iter_extract_tuples(chars)))

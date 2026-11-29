@@ -181,6 +181,79 @@ class Test(unittest.TestCase):
                 )
                 assert meets_expectations(output)
 
+    def test_autodetect_direction(self):
+        # issue-1445.pdf has one line each at 0, +90 (counter-clockwise),
+        # 180 and -90 (clockwise) degrees
+        path = os.path.join(HERE, "pdfs/issue-1445.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+
+            # No single char_dir_rotated reads both rotated lines correctly
+            assert page.extract_text() == "Zero\n09WCC\n081pilF\nCW90"
+            btt = page.extract_text(char_dir_rotated="btt")
+            assert btt == "Zero\nCCW90\n081pilF\n09WC"
+
+            # autodetect_direction reads each rotated line in its own direction
+            text = page.extract_text(autodetect_direction=True)
+            assert text == "Zero\nCCW90\n081pilF\nCW90"
+
+            words = page.extract_words(autodetect_direction=True)
+            assert [(w["text"], w["direction"]) for w in words] == [
+                ("Zero", "ltr"),
+                ("CCW90", "btt"),
+                ("081pilF", "ltr"),
+                ("CW90", "ttb"),
+            ]
+
+            layout = page.extract_text(layout=True, autodetect_direction=True)
+            assert layout.split() == ["Zero", "CCW90", "081pilF", "CW90"]
+
+            # It overrides char_dir_rotated, so a wrong setting does not matter
+            text = page.extract_text(char_dir_rotated="btt", autodetect_direction=True)
+            assert text == "Zero\nCCW90\n081pilF\nCW90"
+
+            # use_text_flow keeps the PDF's own order and is unaffected
+            assert page.extract_text(
+                use_text_flow=True, autodetect_direction=True
+            ) == page.extract_text(use_text_flow=True)
+
+    def test_autodetect_direction_matches_explicit(self):
+        # On each page of issue-848.pdf, autodetection gives the same text as
+        # the hand-picked directions, even starting from the wrong one
+        rotations = {
+            "90": ("ttb", "rtl"),
+            "-90": ("btt", "rtl"),
+            "270": ("btt", "ltr"),
+            "-270": ("ttb", "ltr"),
+        }
+        flipped = {"ttb": "btt", "btt": "ttb"}
+        path = os.path.join(HERE, "pdfs/issue-848.pdf")
+        with pdfplumber.open(path) as pdf:
+            for i, (char_dir, line_dir) in enumerate(rotations.values(), start=4):
+                p = pdf.pages[i].filter(lambda obj: obj.get("text") != " ")
+                kwargs = dict(
+                    x_tolerance=2,
+                    y_tolerance=2,
+                    char_dir=char_dir,
+                    line_dir=line_dir,
+                    line_dir_rotated=line_dir,
+                )
+                expected = p.extract_text(char_dir_rotated=char_dir, **kwargs)
+                output = p.extract_text(
+                    char_dir_rotated=flipped[char_dir],
+                    autodetect_direction=True,
+                    **kwargs,
+                )
+                assert output == expected
+
+    def test_rotated_char_dir(self):
+        get = utils.text.get_rotated_char_dir
+        assert get({"matrix": (0, 1, -1, 0, 0, 0)}) == "btt"
+        assert get({"matrix": (0, -1, 1, 0, 0, 0)}) == "ttb"
+        assert get({"matrix": (-1, 0, 0, -1, 0, 0)}) is None
+        assert get({"matrix": (1, 0, 0, 1, 0, 0)}) is None
+        assert get({}) is None
+
     def test_text_render_directions(self):
         path = os.path.join(HERE, "pdfs/line-char-render-example.pdf")
         targets = {
