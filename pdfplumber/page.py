@@ -388,6 +388,7 @@ class Page(Container):
             # directly expose .stroking_color and .non_stroking_color
             # for LTChar objects (unlike, e.g., LTRect objects).
             gs = obj.graphicstate
+            attr["linewidth"] = gs.linewidth
             attr["stroking_color"] = (
                 gs.scolor if isinstance(gs.scolor, tuple) else (gs.scolor,)
             )
