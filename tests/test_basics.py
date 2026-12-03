@@ -48,6 +48,14 @@ class Test(unittest.TestCase):
         assert id(self.pdf_2._curve_edges) == id(self.pdf_2.curve_edges)
         assert id(self.pdf.pages[0]._layout) == id(self.pdf.pages[0].layout)
 
+    def test_char_linewidth(self):
+        widths = {
+            char["linewidth"]
+            for char in self.pdf_2.pages[0].chars
+            if char["text"] == "a" and char["fontname"] == "TimesNewRomanPSMT"
+        }
+        assert widths == {0, 1}
+
     def test_annots(self):
         pdf = self.pdf_2
         assert len(pdf.annots)

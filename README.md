@@ -170,6 +170,7 @@ Each object is represented as a simple Python `dict`, with the following propert
 |`stroking_pattern`|TKTK|
 |`non_stroking_pattern`|TKTK|
 |`stroking_color`|The color of the character's outline (i.e., stroke). See [docs/colors.md](docs/colors.md) for details.|
+|`linewidth`|Line width in the character's graphics state. It affects the outline when the text rendering mode strokes the glyph.|
 |`non_stroking_color`|The character's interior color. See [docs/colors.md](docs/colors.md) for details.|
 |`object_type`| "char"|
 
@@ -577,6 +578,7 @@ Many thanks to the following users who've contributed ideas, features, and fixes
 - [Sebastian Cao](https://github.com/cycsmail)
 - [Kaspar Naraghi](https://github.com/kaninaba94)
 - [Siddharth Gaur](https://github.com/siddharthgaur1)
+- [@echo666939](https://github.com/echo666939)
 
 ## Contributing
 
