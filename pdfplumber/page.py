@@ -602,16 +602,13 @@ class Page(Container):
             raise ValueError(
                 f"Only one of these arguments can be provided: resolution, width, height. You provided {num_specs}"  # noqa: E501
             )
-        elif width is not None:
-            resolution = 72 * width / self.width
-        elif height is not None:
-            resolution = 72 * height / self.height
-
         return PageImage(
             self,
             resolution=resolution or DEFAULT_RESOLUTION,
             antialias=antialias,
             force_mediabox=force_mediabox,
+            width=width,
+            height=height,
         )
 
     def to_dict(self, object_types: Optional[List[str]] = None) -> Dict[str, Any]:
