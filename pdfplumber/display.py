@@ -1,3 +1,4 @@
+import math
 import pathlib
 from io import BufferedReader, BytesIO
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple, Union
@@ -88,9 +89,24 @@ class PageImage:
         resolution: Union[int, float] = DEFAULT_RESOLUTION,
         antialias: bool = False,
         force_mediabox: bool = False,
+        *,
+        width: Optional[Union[int, float]] = None,
+        height: Optional[Union[int, float]] = None,
     ):
         self.page = page
         self.root = page if page.is_original else page.root_page
+        # The default bitmap covers the CropBox. An explicit page.crop()
+        # defines its own bounds, and force_mediabox uses the full page.
+        self.bbox = (
+            page.cropbox
+            if page.bbox == page.mediabox and not force_mediabox
+            else page.bbox
+        )
+        x0, top, x1, bottom = self.bbox
+        if width:
+            resolution = DEFAULT_RESOLUTION * width / (x1 - x0)
+        elif height:
+            resolution = DEFAULT_RESOLUTION * height / (bottom - top)
         self.resolution = resolution
 
         if original is None:
@@ -107,19 +123,25 @@ class PageImage:
 
         self.scale = self.original.size[0] / (page.cropbox[2] - page.cropbox[0])
 
-        # This value represents the coordinates of the page,
-        # in page-unit values, that will be displayed.
-        self.bbox = (
-            page.bbox
-            if page.bbox != page.mediabox
-            else (page.mediabox if force_mediabox else page.cropbox)
-        )
-
-        # If this value is different than the *Page*'s .cropbox
-        # (e.g., because the mediabox differs from the cropbox or
-        # or because we've used Page.crop(...)), then we'll need to
-        # crop the initially-converted image.
-        if page.bbox != page.cropbox:
+        if (
+            (width or height)
+            and self.bbox == page.cropbox
+            and page.bbox != page.cropbox
+        ):
+            # PDFium and pdfminer can round fractional page bounds differently.
+            self.scale = self.resolution / DEFAULT_RESOLUTION
+            size = (
+                math.ceil(width if width else (x1 - x0) * self.scale),
+                math.ceil(height if height else (bottom - top) * self.scale),
+            )
+            if self.original.size != size:
+                resample = (
+                    PIL.Image.Resampling.LANCZOS
+                    if antialias
+                    else PIL.Image.Resampling.NEAREST
+                )
+                self.original = self.original.resize(size, resample)
+        elif page.bbox != page.cropbox:
             crop_dims = self._reproject_bbox(page.cropbox)
             bbox_dims = self._reproject_bbox(self.bbox)
             self.original = self.original.crop(

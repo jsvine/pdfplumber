@@ -16,6 +16,27 @@ logging.disable(logging.ERROR)
 HERE = os.path.abspath(os.path.dirname(__file__))
 
 
+@pytest.mark.parametrize("dimension,pixels", [("width", 503), ("height", 805)])
+def test_to_image_size_with_cropbox(dimension, pixels):
+    path = os.path.join(HERE, "pdfs/issue-1054-example.pdf")
+    with pdfplumber.open(path) as pdf:
+        page = pdf.pages[0]
+        image = page.to_image(**{dimension: pixels})
+        assert image.bbox == page.cropbox
+
+    assert getattr(image.original, dimension) == pixels
+    assert image.original.getextrema()[0][0] < 255
+    x0, top, x1, bottom = image.bbox
+    for length, raster_size in zip((x1 - x0, bottom - top), image.original.size):
+        assert abs(length * image.scale - raster_size) <= 1
+    for fraction in (0, 0.25, 0.5, 0.75, 1):
+        point = (x0 + fraction * (x1 - x0), top + fraction * (bottom - top))
+        for coordinate, raster_size in zip(
+            image._reproject(point), image.original.size
+        ):
+            assert abs(coordinate - int(fraction * raster_size)) <= 1
+
+
 class Test(unittest.TestCase):
     @classmethod
     def setup_class(self):
