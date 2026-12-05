@@ -1,6 +1,7 @@
 import numbers
 import re
 from functools import lru_cache
+from itertools import chain
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -712,6 +713,17 @@ class CroppedPage(DerivedPage):
             k: self._crop_fn(v) for k, v in self.parent_page.objects.items()
         }
         return self._objects
+
+    @property
+    def curve_edges(self) -> T_obj_list:
+        # Cropping a curve updates its bounding box but not its "pts", so the
+        # edges derived from those points must be cropped as well. Otherwise
+        # they can extend past the crop box (and create phantom table cells).
+        if hasattr(self, "_curve_edges"):
+            return self._curve_edges
+        curve_edges_gen = (utils.curve_to_edges(c) for c in self.curves)
+        self._curve_edges: T_obj_list = self._crop_fn(list(chain(*curve_edges_gen)))
+        return self._curve_edges
 
 
 class FilteredPage(DerivedPage):
