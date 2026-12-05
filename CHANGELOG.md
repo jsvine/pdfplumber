@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file. The format 
 ## [Unreleased]
 
 ### Fixed
-- Crop the edges derived from curves in `Page.crop(...)`. Cropping updated a curve's bounding box but not its `pts`, so `.edges` (and therefore table-finding) could include curve edges extending beyond the crop box, adding phantom empty columns or rows to `.extract_tables()`.
+- Crop the edges derived from curves in `Page.crop(...)`. Cropping updated a curve's bounding box but not its `pts`, so `.edges` (and therefore table-finding) could include curve edges extending beyond the crop box, adding phantom empty columns or rows to `.extract_tables()`. ([#1449](https://github.com/jsvine/pdfplumber/issues/1449))
 
 ## [0.11.11] — 2026-11-20
 
