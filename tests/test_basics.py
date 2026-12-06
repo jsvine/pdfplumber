@@ -4,6 +4,7 @@ import os
 import unittest
 
 import pytest
+from pdfminer.pdfpage import PDFPage
 
 import pdfplumber
 
@@ -262,3 +263,28 @@ class Test(unittest.TestCase):
             assert page.artbox == (42.51969, 70.86613999999997, 552.75591, 827.71653)
             assert page.bleedbox == (0, 0.0, 623.62205, 870.23622)
             assert page.trimbox == (28.34646, 56.69290999999998, 566.92913, 841.88976)
+
+
+def test_pages_retry_after_interrupted_iteration(monkeypatch):
+    path = os.path.join(HERE, "pdfs/hello_structure.pdf")
+    create_pages = PDFPage.create_pages
+    attempts = 0
+
+    def intermittent_create_pages(document):
+        nonlocal attempts
+        attempts += 1
+        pages = create_pages(document)
+        yield next(pages)
+        if attempts == 1:
+            raise OSError("interrupted reading pages")
+        yield from pages
+
+    monkeypatch.setattr(PDFPage, "create_pages", intermittent_create_pages)
+    with pdfplumber.open(path) as pdf:
+        with pytest.raises(pdfplumber.utils.exceptions.PdfminerException):
+            _ = pdf.pages
+
+        pages = pdf.pages
+        assert [page.page_number for page in pages] == [1, 2]
+        assert pdf.pages is pages
+        assert attempts == 2

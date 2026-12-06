@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Avoid caching a partial list of PDF pages when page iteration fails.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed

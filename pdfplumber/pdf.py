@@ -148,7 +148,7 @@ class PDF(Container):
 
         doctop: T_num = 0
         pp = self.pages_to_parse
-        self._pages: List[Page] = []
+        pages: List[Page] = []
 
         def iter_pages() -> Generator[PDFPage, None, None]:
             gen = PDFPage.create_pages(self.doc)
@@ -165,9 +165,11 @@ class PDF(Container):
             if pp is not None and page_number not in pp:
                 continue
             p = Page(self, page, page_number=page_number, initial_doctop=doctop)
-            self._pages.append(p)
+            pages.append(p)
             doctop += p.height
-        return self._pages
+
+        self._pages = pages
+        return pages
 
     @property
     def objects(self) -> Dict[str, T_obj_list]:
