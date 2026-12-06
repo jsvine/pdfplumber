@@ -650,6 +650,9 @@ class DerivedPage(Page):
         self.rotation = parent_page.rotation
         self.mediabox = parent_page.mediabox
         self.cropbox = parent_page.cropbox
+        for box_name in ("trimbox", "bleedbox", "artbox"):
+            if hasattr(parent_page, box_name):
+                setattr(self, box_name, getattr(parent_page, box_name))
         self.flush_cache(Container.cached_properties)
         self.get_textmap = lru_cache()(self._get_textmap)
 
