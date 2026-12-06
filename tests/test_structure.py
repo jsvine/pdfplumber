@@ -5,7 +5,8 @@ import re
 import unittest
 from collections import deque
 
-from pdfminer.pdftypes import resolve1
+from pdfminer.pdfparser import PDFParser
+from pdfminer.pdftypes import PDFObjRef, resolve1
 
 import pdfplumber
 from pdfplumber.structure import PDFStructTree
@@ -1004,6 +1005,54 @@ class TestMany(unittest.TestCase):
         root = resolve1(pdf.doc.catalog["StructTreeRoot"])
         del root["ParentTree"]
         assert pdf.pages[1].structure_tree == PVSTRUCT1
+
+    def test_missing_struct_parent_entry(self):
+        """Fall back to parsing the struct tree when StructParents is absent."""
+        path = os.path.join(HERE, "pdfs/2023-06-20-PV.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[1]
+            page.page_obj.attrs["StructParents"] = 99999
+            assert page.structure_tree == PVSTRUCT1
+
+    def test_indirect_struct_parents_ref(self):
+        """Resolve indirect PDFObjRef values for StructParents."""
+        path = os.path.join(HERE, "pdfs/2023-06-20-PV.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[1]
+            parent_id = page.page_obj.attrs["StructParents"]
+            orig_getobj = pdf.doc.getobj
+            pdf.doc.getobj = lambda objid: (  # type: ignore[method-assign]
+                parent_id if objid == 999999 else orig_getobj(objid)
+            )
+            page.page_obj.attrs["StructParents"] = PDFObjRef(pdf.doc, 999999)
+            assert page.structure_tree == PVSTRUCT1
+
+    def test_null_parent_tree_entry(self):
+        """Fall back when a ParentTree entry resolves to PDF null."""
+        path = os.path.join(HERE, "pdfs/2023-06-20-PV.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[1]
+            parent_id = page.page_obj.attrs["StructParents"]
+            root = resolve1(pdf.doc.catalog["StructTreeRoot"])
+            nums = resolve1(resolve1(root["ParentTree"])["Nums"])
+            for i in range(0, len(nums), 2):
+                if nums[i] == parent_id:
+                    nums[i + 1] = PDFParser.KEYWORD_NULL
+            assert page.structure_tree == PVSTRUCT1
+
+    def test_empty_and_null_parent_tree_array(self):
+        """Return an empty structure tree when all ParentTree entries are null."""
+        path = os.path.join(HERE, "pdfs/2023-06-20-PV.pdf")
+        for parent_array in ([], [PDFParser.KEYWORD_NULL]):
+            with pdfplumber.open(path) as pdf:
+                page = pdf.pages[1]
+                parent_id = page.page_obj.attrs["StructParents"]
+                root = resolve1(pdf.doc.catalog["StructTreeRoot"])
+                nums = resolve1(resolve1(root["ParentTree"])["Nums"])
+                for i in range(0, len(nums), 2):
+                    if nums[i] == parent_id:
+                        nums[i + 1] = parent_array
+                assert page.structure_tree == []
 
     def test_image_structure(self):
         path = os.path.join(HERE, "pdfs/image_structure.pdf")
