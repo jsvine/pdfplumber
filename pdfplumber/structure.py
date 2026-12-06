@@ -199,12 +199,17 @@ class PDFStructTree(Findable):
                 # *they* may have `StructParent` (not `StructParents`)
                 if "StructParents" not in self.page.page_obj.attrs:
                     return
-                parent_id = self.page.page_obj.attrs["StructParents"]
+                parent_id = resolve1(self.page.page_obj.attrs["StructParents"])
                 # NumberTree should have a `get` method like it does in pdf.js...
-                parent_array = resolve1(
-                    next(array for num, array in parent_tree.values if num == parent_id)
+                parent_entry = next(
+                    (array for num, array in parent_tree.values if num == parent_id),
+                    None,
                 )
-                self._parse_parent_tree(parent_array)
+                parent_array = resolve1(parent_entry)
+                if parent_array is None or parent_array == PDFParser.KEYWORD_NULL:
+                    self._parse_struct_tree()
+                else:
+                    self._parse_parent_tree(parent_array)
         else:
             self.page = None
             # Overhead of creating pages shouldn't be too bad we hope!
@@ -316,7 +321,7 @@ class PDFStructTree(Findable):
             ref = d.popleft()
             # In the case where an MCID is not associated with any
             # structure, there will be a "null" in the parent tree.
-            if ref == PDFParser.KEYWORD_NULL:
+            if ref is None or ref == PDFParser.KEYWORD_NULL:
                 continue
             if repr(ref) in s:
                 continue
@@ -332,6 +337,8 @@ class PDFStructTree(Findable):
                 assert element is not None
                 s[repr(ref)] = element, children
                 d.append(obj["P"])
+        if not s:
+            return
         # If we didn't reach the root something is quite wrong!
         assert found_root
         self._resolve_children(s)
