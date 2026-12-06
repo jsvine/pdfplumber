@@ -262,3 +262,25 @@ class Test(unittest.TestCase):
             assert page.artbox == (42.51969, 70.86613999999997, 552.75591, 827.71653)
             assert page.bleedbox == (0, 0.0, 623.62205, 870.23622)
             assert page.trimbox == (28.34646, 56.69290999999998, 566.92913, 841.88976)
+
+    def test_derived_pages_preserve_optional_page_boxes(self):
+        path = os.path.join(HERE, "pdfs/page-boxes-example.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            crop_bbox = (100, 100, 200, 200)
+            cropped = page.crop(crop_bbox)
+            filtered = page.filter(lambda obj: True)
+
+            for derived in (cropped, filtered, cropped.filter(lambda obj: True)):
+                assert derived.trimbox == page.trimbox
+                assert derived.bleedbox == page.bleedbox
+                assert derived.artbox == page.artbox
+
+            assert cropped.bbox == crop_bbox
+
+    def test_derived_pages_leave_missing_optional_page_boxes_undefined(self):
+        page = self.pdf.pages[0]
+        cropped = page.crop(page.bbox)
+        for box_name in ("trimbox", "bleedbox", "artbox"):
+            assert not hasattr(page, box_name)
+            assert not hasattr(cropped, box_name)
