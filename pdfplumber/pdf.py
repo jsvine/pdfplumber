@@ -116,7 +116,7 @@ class PDF(Container):
                 raise_unicode_errors=raise_unicode_errors,
             )
 
-        except PdfminerException:
+        except BaseException:
             if not stream_is_external:
                 stream.close()
             raise
