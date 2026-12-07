@@ -262,3 +262,22 @@ class Test(unittest.TestCase):
             assert page.artbox == (42.51969, 70.86613999999997, 552.75591, 827.71653)
             assert page.bleedbox == (0, 0.0, 623.62205, 870.23622)
             assert page.trimbox == (28.34646, 56.69290999999998, 566.92913, 841.88976)
+
+
+@pytest.mark.parametrize("use_path", [True, False], ids=["owned", "external"])
+def test_open_cleanup_when_layout_options_are_invalid(monkeypatch, use_path):
+    path = os.path.join(HERE, "pdfs/nics-background-checks-2015-11.pdf")
+
+    with open(path, "rb") as stream:
+        if use_path:
+            monkeypatch.setattr(
+                pdfplumber.pdf, "open", lambda _path, _mode: stream, raising=False
+            )
+
+        source = path if use_path else stream
+        with pytest.raises(
+            TypeError, match="unexpected keyword argument.*invalid_option"
+        ):
+            pdfplumber.open(source, laparams={"invalid_option": 1})
+
+        assert stream.closed is use_path
