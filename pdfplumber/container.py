@@ -2,7 +2,7 @@ import csv
 import json
 from io import StringIO
 from itertools import chain
-from typing import Any, Dict, List, Optional, Set, TextIO
+from typing import Any, Dict, List, Optional, Set, TextIO, cast
 
 from . import utils
 from ._typing import T_obj, T_obj_list
@@ -105,6 +105,12 @@ class Container(object):
 
         return list(filter(test, self.edges))
 
+    def _objects_for_export(self, kind: str) -> T_obj_list:
+        # Layout analysis can include figures without a public .figures accessor.
+        if kind == "figure":
+            return self.objects.get(kind, [])
+        return cast(T_obj_list, getattr(self, kind + "s"))
+
     def to_json(
         self,
         stream: Optional[TextIO] = None,
@@ -158,7 +164,7 @@ class Container(object):
         )
         for page in pages:
             for t in object_types:
-                objs = getattr(page, t + "s")
+                objs = page._objects_for_export(t)
                 if len(objs):
                     serialized += serializer.serialize(objs)
                     new_keys = [k for k, v in objs[0].items() if type(v) is not dict]

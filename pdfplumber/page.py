@@ -630,7 +630,7 @@ class Page(Container):
             "height": self.height,
         }
         for t in _object_types:
-            d[t + "s"] = getattr(self, t + "s")
+            d[t + "s"] = self._objects_for_export(t)
         return d
 
     def __repr__(self) -> str:

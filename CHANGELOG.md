@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Export figures in CSV and JSON when layout analysis is enabled.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
