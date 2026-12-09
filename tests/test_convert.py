@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import csv
 import json
 import logging
 import os
@@ -172,6 +173,30 @@ class Test(unittest.TestCase):
         with pdfplumber.open(path, pages=[1]) as pdf:
             c = json.loads(pdf.to_json())
             assert len(c["pages"][0]["images"])
+
+    def test_json_with_layout_figures(self):
+        path = os.path.join(HERE, "pdfs/image_structure.pdf")
+        with pdfplumber.open(path, laparams={}) as pdf:
+            figures = pdf.pages[0].objects["figure"]
+            assert figures
+            page = json.loads(pdf.to_json())["pages"][0]
+            assert [f["x0"] for f in page["figures"]] == [f["x0"] for f in figures]
+
+    def test_csv_with_layout_figures(self):
+        path = os.path.join(HERE, "pdfs/image_structure.pdf")
+        with pdfplumber.open(path, laparams={}) as pdf:
+            figures = pdf.pages[0].objects["figure"]
+            rows = list(csv.DictReader(StringIO(pdf.to_csv(object_types=["figure"]))))
+            assert [(r["object_type"], float(r["x0"])) for r in rows] == [
+                ("figure", f["x0"]) for f in figures
+            ]
+
+        with pdfplumber.open(path) as pdf:
+            assert pdf.pages[0].to_dict(object_types=["figure"])["figures"] == []
+            assert (
+                list(csv.DictReader(StringIO(pdf.to_csv(object_types=["figure"]))))
+                == []
+            )
 
     def test_csv(self):
         c = self.pdf.to_csv(precision=3)
