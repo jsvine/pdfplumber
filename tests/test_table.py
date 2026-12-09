@@ -169,6 +169,21 @@ class Test(unittest.TestCase):
             )
             assert table[3][0] == "   FY2013   \n   FY2014   "
 
+    def test_explicit_cell_layout_dimensions(self):
+        path = os.path.join(HERE, "pdfs/issue-53-example.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            cell = page.crop(page.find_table().rows[3].cells[0])
+            for dimensions in (
+                {"layout_width_chars": 20},
+                {"layout_height_chars": 6},
+                {"layout_width": 145, "layout_height": 78},
+            ):
+                with self.subTest(dimensions=dimensions):
+                    settings = {f"text_{key}": val for key, val in dimensions.items()}
+                    result = page.extract_table({"text_layout": True, **settings})
+                    assert result[3][0] == cell.extract_text(layout=True, **dimensions)
+
     def test_text_without_words(self):
         assert table.words_to_edges_h([]) == []
         assert table.words_to_edges_v([]) == []
