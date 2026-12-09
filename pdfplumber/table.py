@@ -444,11 +444,18 @@ class Table(object):
                     ]
 
                     if len(cell_chars):
-                        if "layout" in kwargs:
-                            kwargs["layout_width"] = cell[2] - cell[0]
-                            kwargs["layout_height"] = cell[3] - cell[1]
-                            kwargs["layout_bbox"] = cell
-                        cell_text = utils.extract_text(cell_chars, **kwargs)
+                        cell_settings = kwargs
+                        if kwargs.get("layout"):
+                            cell_settings = dict(kwargs, layout_bbox=cell)
+                            if "layout_width_chars" not in kwargs:
+                                cell_settings.setdefault(
+                                    "layout_width", cell[2] - cell[0]
+                                )
+                            if "layout_height_chars" not in kwargs:
+                                cell_settings.setdefault(
+                                    "layout_height", cell[3] - cell[1]
+                                )
+                        cell_text = utils.extract_text(cell_chars, **cell_settings)
                     else:
                         cell_text = ""
                 arr.append(cell_text)
