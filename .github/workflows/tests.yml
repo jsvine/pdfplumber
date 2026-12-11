@@ -69,6 +69,12 @@ jobs:
         pip install -r requirements.txt
         pip install -r requirements-dev.txt
 
+    - name: Build and verify the optional C extension
+      if: matrix.python-version == '3.12'
+      run: |
+        python setup.py build_ext --inplace
+        python -c "import pdfplumber._attrs"
+
     - name: Run tests
       run: |
         python -m pytest -n auto
