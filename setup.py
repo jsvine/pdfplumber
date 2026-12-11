@@ -1,6 +1,6 @@
 import os
 
-from setuptools import setup, find_packages
+from setuptools import Extension, find_packages, setup
 
 NAME = "pdfplumber"
 HERE = os.path.abspath(os.path.dirname(__file__))
@@ -39,8 +39,9 @@ setup(
             "test",
         ]
     ),
+    ext_modules=[Extension("pdfplumber._attrs", ["pdfplumber/_attrs.c"], optional=True)],
     include_package_data=True,
-    package_data={"pdfplumber": ["py.typed"]},
+    package_data={"pdfplumber": ["py.typed", "_attrs.pyi"]},
     zip_safe=False,
     tests_require=base_reqs + dev_reqs,
     python_requires=">=3.8",
