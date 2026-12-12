@@ -27,6 +27,19 @@ class Test(unittest.TestCase):
         with pytest.raises(ValueError):
             table.join_edge_group([], "x")
 
+    def test_intersections_with_incomplete_dividers(self):
+        # The short dividers touch the top and left but stop inside the cell.
+        edges = [
+            dict(orientation="h", x0=0, x1=20, top=0, bottom=0),
+            dict(orientation="h", x0=0, x1=5, top=10, bottom=10),
+            dict(orientation="h", x0=0, x1=20, top=20, bottom=20),
+            dict(orientation="v", x0=0, x1=0, top=0, bottom=20),
+            dict(orientation="v", x0=10, x1=10, top=0, bottom=5),
+            dict(orientation="v", x0=20, x1=20, top=0, bottom=20),
+        ]
+        points = table.edges_to_intersections(edges)
+        assert table.intersections_to_cells(points) == [(0, 0, 20, 20)]
+
     def test_table_settings_errors(self):
         with pytest.raises(ValueError):
             tf = table.TableFinder(self.pdf.pages[0], tuple())

@@ -1,4 +1,5 @@
 import itertools
+from bisect import bisect_right
 from dataclasses import dataclass
 from operator import itemgetter
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple, Type, Union
@@ -260,22 +261,28 @@ def intersections_to_cells(intersections: T_intersections) -> List[T_bbox]:
                 return True
         return False
 
-    points = list(sorted(intersections.keys()))
-    n_points = len(points)
+    points = sorted(intersections)
+    # Sorting by (x, y) also orders each column top to bottom and each row
+    # left to right. Only points on those two lines can complete a cell.
+    columns: Dict[T_num, List[T_point]] = {}
+    rows: Dict[T_num, List[T_point]] = {}
+    for pt in points:
+        columns.setdefault(pt[0], []).append(pt)
+        rows.setdefault(pt[1], []).append(pt)
 
-    def find_smallest_cell(points: List[T_point], i: int) -> Optional[T_bbox]:
-        if i == n_points - 1:
+    def find_smallest_cell(pt: T_point) -> Optional[T_bbox]:
+        column = columns[pt[0]]
+        row = rows[pt[1]]
+        right = bisect_right(row, pt)
+        if right == len(row):
             return None
-        pt = points[i]
-        rest = points[i + 1 :]
-        # Get all the points directly below and directly right
-        below = [x for x in rest if x[0] == pt[0]]
-        right = [x for x in rest if x[1] == pt[1]]
-        for below_pt in below:
+        for i in range(bisect_right(column, pt), len(column)):
+            below_pt = column[i]
             if not edge_connects(pt, below_pt):
                 continue
 
-            for right_pt in right:
+            for j in range(right, len(row)):
+                right_pt = row[j]
                 if not edge_connects(pt, right_pt):
                     continue
 
@@ -290,7 +297,7 @@ def intersections_to_cells(intersections: T_intersections) -> List[T_bbox]:
                     return (pt[0], pt[1], bottom_right[0], bottom_right[1])
         return None
 
-    cell_gen = (find_smallest_cell(points, i) for i in range(len(points)))
+    cell_gen = (find_smallest_cell(pt) for pt in points)
     return list(filter(None, cell_gen))
 
 
