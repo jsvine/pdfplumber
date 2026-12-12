@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 - Speed up table detection by grouping intersections by row and column before looking for cells.
+- Speed up text extraction from tables with non-overlapping rows.
 
 ## [0.11.11] — 2026-11-20
 

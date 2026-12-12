@@ -2,6 +2,8 @@
 import logging
 import os
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -39,6 +41,21 @@ class Test(unittest.TestCase):
         ]
         points = table.edges_to_intersections(edges)
         assert table.intersections_to_cells(points) == [(0, 0, 20, 20)]
+
+    def test_extract_row_boundaries_and_text_flow(self):
+        chars = [
+            dict(text=text, x0=1, x1=3, top=y - 1, bottom=y + 1)
+            for text, y in [("B", 7), ("C", 10), ("A", 2), ("D", 20), ("E", 25)]
+        ]
+        page = SimpleNamespace(chars=chars)
+        cells = [(0, 0, 10, 10), (0, 10, 10, 20), (0, 25, 10, 35)]
+        with patch.object(
+            table.utils, "extract_text", lambda chars: "".join(c["text"] for c in chars)
+        ):
+            assert table.Table(page, cells).extract() == [["BA"], ["C"], ["E"]]
+            # A cell that spans rows can share characters with the next row.
+            overlapping = [(0, 0, 10, 15), (0, 10, 10, 20)]
+            assert table.Table(page, overlapping).extract() == [["BCA"], ["C"]]
 
     def test_table_settings_errors(self):
         with pytest.raises(ValueError):

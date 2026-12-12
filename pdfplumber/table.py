@@ -438,9 +438,28 @@ class Table(object):
                 (h_mid >= x0) and (h_mid < x1) and (v_mid >= top) and (v_mid < bottom)
             )
 
-        for row in self.rows:
+        rows = self.rows
+        # When rows are disjoint, a character can belong to at most one row.
+        # Visit characters in page order so text flow within a cell is preserved.
+        by_row: List[T_obj_list] = []
+        if len(rows) > 1 and all(
+            a.bbox[3] <= b.bbox[1] for a, b in zip(rows, rows[1:])
+        ):
+            tops = [row.bbox[1] for row in rows]
+            by_row = [[] for row in rows]
+            for char in chars:
+                mid = (char["top"] + char["bottom"]) / 2
+                index = bisect_right(tops, mid) - 1
+                if index >= 0 and char_in_bbox(char, rows[index].bbox):
+                    by_row[index].append(char)
+
+        for i, row in enumerate(rows):
             arr = []
-            row_chars = [char for char in chars if char_in_bbox(char, row.bbox)]
+            row_chars = (
+                by_row[i]
+                if by_row
+                else [char for char in chars if char_in_bbox(char, row.bbox)]
+            )
 
             for cell in row.cells:
                 if cell is None:
