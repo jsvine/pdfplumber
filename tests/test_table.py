@@ -2,6 +2,8 @@
 import logging
 import os
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -26,6 +28,34 @@ class Test(unittest.TestCase):
     def test_orientation_errors(self):
         with pytest.raises(ValueError):
             table.join_edge_group([], "x")
+
+    def test_intersections_with_incomplete_dividers(self):
+        # The short dividers touch the top and left but stop inside the cell.
+        edges = [
+            dict(orientation="h", x0=0, x1=20, top=0, bottom=0),
+            dict(orientation="h", x0=0, x1=5, top=10, bottom=10),
+            dict(orientation="h", x0=0, x1=20, top=20, bottom=20),
+            dict(orientation="v", x0=0, x1=0, top=0, bottom=20),
+            dict(orientation="v", x0=10, x1=10, top=0, bottom=5),
+            dict(orientation="v", x0=20, x1=20, top=0, bottom=20),
+        ]
+        points = table.edges_to_intersections(edges)
+        assert table.intersections_to_cells(points) == [(0, 0, 20, 20)]
+
+    def test_extract_row_boundaries_and_text_flow(self):
+        chars = [
+            dict(text=text, x0=1, x1=3, top=y - 1, bottom=y + 1)
+            for text, y in [("B", 7), ("C", 10), ("A", 2), ("D", 20), ("E", 25)]
+        ]
+        page = SimpleNamespace(chars=chars)
+        cells = [(0, 0, 10, 10), (0, 10, 10, 20), (0, 25, 10, 35)]
+        with patch.object(
+            table.utils, "extract_text", lambda chars: "".join(c["text"] for c in chars)
+        ):
+            assert table.Table(page, cells).extract() == [["BA"], ["C"], ["E"]]
+            # A cell that spans rows can share characters with the next row.
+            overlapping = [(0, 0, 10, 15), (0, 10, 10, 20)]
+            assert table.Table(page, overlapping).extract() == [["BCA"], ["C"]]
 
     def test_table_settings_errors(self):
         with pytest.raises(ValueError):
