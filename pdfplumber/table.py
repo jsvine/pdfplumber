@@ -423,24 +423,29 @@ class Table(object):
         chars = self.page.chars
         table_arr = []
 
-        def char_in_bbox(char: T_obj, bbox: T_bbox) -> bool:
-            v_mid = (char["top"] + char["bottom"]) / 2
-            h_mid = (char["x0"] + char["x1"]) / 2
-            x0, top, x1, bottom = bbox
-            return bool(
-                (h_mid >= x0) and (h_mid < x1) and (v_mid >= top) and (v_mid < bottom)
-            )
-
+        # Reuse character midpoints across row and cell checks.
+        positions = [
+            ((c["x0"] + c["x1"]) / 2, (c["top"] + c["bottom"]) / 2, c)
+            for c in chars
+        ]
         for row in self.rows:
             arr = []
-            row_chars = [char for char in chars if char_in_bbox(char, row.bbox)]
+            left, top, right, bottom = row.bbox
+            row_chars = [
+                (x, y, c)
+                for x, y, c in positions
+                if left <= x < right and top <= y < bottom
+            ]
 
             for cell in row.cells:
                 if cell is None:
                     cell_text = None
                 else:
+                    left, top, right, bottom = cell
                     cell_chars = [
-                        char for char in row_chars if char_in_bbox(char, cell)
+                        c
+                        for x, y, c in row_chars
+                        if left <= x < right and top <= y < bottom
                     ]
 
                     if len(cell_chars):
