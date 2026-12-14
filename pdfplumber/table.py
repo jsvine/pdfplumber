@@ -606,7 +606,7 @@ class TableFinder(object):
             strategy = getattr(settings, orientation + "_strategy")
             if strategy == "explicit":
                 lines = getattr(settings, "explicit_" + orientation + "_lines")
-                if len(lines) < 2:
+                if lines is None or len(lines) < 2:
                     raise ValueError(
                         f"If {orientation}_strategy == 'explicit', "
                         f"explicit_{orientation}_lines "
