@@ -51,6 +51,19 @@ class Test(unittest.TestCase):
             tf = table.TableFinder(self.pdf.pages[0], {"join_tolerance": -1})
             tf.get_edges()
 
+    def test_missing_explicit_lines(self):
+        page = self.pdf.pages[0]
+        for orientation in ("vertical", "horizontal"):
+            strategy = f"{orientation}_strategy"
+            lines = f"explicit_{orientation}_lines"
+            for settings in (
+                {strategy: "explicit"},
+                {strategy: "explicit", lines: None},
+            ):
+                with self.subTest(settings=settings):
+                    with pytest.raises(ValueError, match=lines):
+                        page.find_tables(settings)
+
     def test_edges_strict(self):
         path = os.path.join(HERE, "pdfs/issue-140-example.pdf")
         with pdfplumber.open(path) as pdf:
