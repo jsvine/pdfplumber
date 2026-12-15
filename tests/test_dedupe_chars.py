@@ -72,6 +72,17 @@ class Test(unittest.TestCase):
         )
         assert last_line_with_drop == "微软 培训课程： 名模意义一些有意义一些"
 
+    def test_close_preserves_deduplication(self):
+        page = self.pdf.pages[0]
+        deduped = page.dedupe_chars(extra_attrs=())
+        expected = deduped.extract_text()
+        assert expected != page.extract_text()
+
+        deduped.close()
+
+        assert deduped.extract_text() == expected
+        assert len(deduped.chars) < len(page.chars)
+
     def test_extract_text2(self):
         path = os.path.join(HERE, "pdfs/issue-71-duplicate-chars-2.pdf")
         pdf = pdfplumber.open(path)

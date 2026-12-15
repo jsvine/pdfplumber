@@ -576,10 +576,7 @@ class Page(Container):
         (within `tolerance`) as other characters in the set. Adjust extra_args
         to be more/less restrictive with the properties checked.
         """
-        p = FilteredPage(self, lambda x: True)
-        p._objects = {kind: objs for kind, objs in self.objects.items()}
-        p._objects["char"] = utils.dedupe_chars(self.chars, **kwargs)
-        return p
+        return _DeduplicatedPage(self, kwargs)
 
     def to_image(
         self,
@@ -728,4 +725,24 @@ class FilteredPage(DerivedPage):
             k: list(filter(self.filter_fn, v))
             for k, v in self.parent_page.objects.items()
         }
+        return self._objects
+
+
+class _DeduplicatedPage(FilteredPage):
+    def __init__(self, parent_page: Page, dedupe_kwargs: Dict[str, Any]):
+        super().__init__(parent_page, lambda obj: True)
+        self._dedupe_kwargs = dedupe_kwargs
+        self._objects = self._deduplicate_objects()
+
+    def _deduplicate_objects(self) -> Dict[str, T_obj_list]:
+        objects = self.parent_page.objects.copy()
+        objects["char"] = utils.dedupe_chars(
+            self.parent_page.chars, **self._dedupe_kwargs
+        )
+        return objects
+
+    @property
+    def objects(self) -> Dict[str, T_obj_list]:
+        if not hasattr(self, "_objects"):
+            self._objects = self._deduplicate_objects()
         return self._objects
