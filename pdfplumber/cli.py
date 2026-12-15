@@ -103,6 +103,10 @@ def main(args_raw: List[str] = sys.argv[1:]) -> None:
             add_text_to_mcids(pdf, tree)
             print(json.dumps(tree, indent=args.indent, ensure_ascii=False))
         elif args.format == "csv":
+            # csv writes its own \r\n record endings; disable newline translation.
+            reconfigure = getattr(sys.stdout, "reconfigure", None)
+            if reconfigure is not None:
+                reconfigure(newline="")
             pdf.to_csv(
                 sys.stdout,
                 args.types,

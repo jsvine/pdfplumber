@@ -1,15 +1,18 @@
 #!/usr/bin/env python
+import csv
 import json
 import logging
 import os
 import sys
 import unittest
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 from subprocess import PIPE, Popen
+from unittest import mock
 
 import pytest
 
 import pdfplumber
+from pdfplumber import cli
 
 logging.disable(logging.ERROR)
 
@@ -187,6 +190,35 @@ class Test(unittest.TestCase):
         io.seek(0)
         c_from_io = io.read()
         assert c == c_from_io
+
+    def test_csv_roundtrip_special_chars(self):
+        path = os.path.join(HERE, "pdfs/csv-special-chars.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            original_text = "".join(char["text"] for char in page.chars)
+            original_contents = page.annots[0]["data"]["Contents"].decode("utf-8")
+            rows = list(csv.DictReader(StringIO(pdf.to_csv(), newline="")))
+
+        exported_text = "".join(
+            row["text"] for row in rows if row["object_type"] == "char"
+        )
+        exported_contents = [
+            row["contents"] for row in rows if row["object_type"] == "annot"
+        ]
+        assert exported_text == original_text
+        assert exported_contents == [original_contents]
+
+    def test_cli_csv_preserves_newlines(self):
+        path = os.path.join(HERE, "pdfs/csv-special-chars.pdf")
+        with pdfplumber.open(path) as pdf:
+            expected = pdf.to_csv()
+
+        buffer = BytesIO()
+        stream = TextIOWrapper(buffer, encoding="utf-8", newline="\r\n")
+        with mock.patch("sys.stdout", stream):
+            cli.main([path, "--format", "csv"])
+            stream.flush()
+        assert buffer.getvalue().decode("utf-8") == expected
 
     def test_csv_all_types(self):
         c = self.pdf.to_csv(object_types=None)
