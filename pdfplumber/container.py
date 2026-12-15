@@ -175,7 +175,6 @@ class Container(object):
             fieldnames=cols,
             extrasaction="ignore",
             quoting=csv.QUOTE_MINIMAL,
-            escapechar="\\",
         )
         w.writeheader()
         w.writerows(serialized)
