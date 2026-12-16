@@ -112,7 +112,10 @@ def main(args_raw: List[str] = sys.argv[1:]) -> None:
             )
         elif args.format == "text":
             for page in pdf.pages:
-                print(page.extract_text(layout=True))
+                try:
+                    print(page.extract_text(layout=True))
+                finally:
+                    page.close()
         else:
             pdf.to_json(
                 sys.stdout,

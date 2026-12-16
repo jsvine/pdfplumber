@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Close each page after writing it in the CLI `--format text` export to lower peak memory use. ([#1462](https://github.com/jsvine/pdfplumber/issues/1462))
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
