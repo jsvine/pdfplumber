@@ -6,10 +6,13 @@ import sys
 import unittest
 from io import StringIO
 from subprocess import PIPE, Popen
+from unittest import mock
 
 import pytest
 
 import pdfplumber
+from pdfplumber import cli
+from pdfplumber.page import Page
 
 logging.disable(logging.ERROR)
 
@@ -312,6 +315,26 @@ class Test(unittest.TestCase):
         target_path = os.path.join(HERE, "comparisons/scotus-transcript-p1.txt")
         target = open(target_path).read()
         assert res.decode("utf-8") == target
+
+    def test_cli_text_closes_pages(self):
+        path = os.path.join(HERE, "pdfs/hello_structure.pdf")
+        pages = []
+        previous_has_layout = []
+        extract_text = Page.extract_text
+
+        def wrapped_extract_text(page, *args, **kwargs):
+            if pages:
+                previous_has_layout.append(hasattr(pages[-1], "_layout"))
+            pages.append(page)
+            return extract_text(page, *args, **kwargs)
+
+        with mock.patch.object(Page, "extract_text", wrapped_extract_text), mock.patch(
+            "sys.stdout", StringIO()
+        ):
+            cli.main([path, "--format", "text"])
+
+        assert len(pages) == 2
+        assert previous_has_layout == [False]
 
     def test_page_to_dict(self):
         x = self.pdf.pages[0].to_dict(object_types=["char"])
