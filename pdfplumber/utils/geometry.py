@@ -247,7 +247,12 @@ def rect_to_edges(rect: T_obj) -> T_obj_list:
 
 def line_to_edge(line: T_obj) -> T_obj:
     edge = dict(line)
-    edge["orientation"] = "h" if (line["top"] == line["bottom"]) else "v"
+    if line["top"] == line["bottom"]:
+        edge["orientation"] = "h"
+    elif line["x0"] == line["x1"]:
+        edge["orientation"] = "v"
+    else:
+        edge["orientation"] = None
     return edge
 
 

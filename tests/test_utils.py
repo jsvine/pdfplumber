@@ -669,6 +669,19 @@ class Test(unittest.TestCase):
         a_new, b_new, c_new = utils.snap_objects(iter([a, b, c]), "x0", 1)
         assert a_new == b_new == c_new
 
+    def test_diagonal_lines_are_not_vertical_edges(self):
+        path = os.path.join(HERE, "pdfs/issue-13-151201DSP-Fond-581-90D.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            diagonals = [
+                edge
+                for edge in page.edges
+                if edge["object_type"] == "line" and edge["width"] and edge["height"]
+            ]
+            assert diagonals
+            assert all(edge["orientation"] is None for edge in diagonals)
+            assert not any(edge in page.vertical_edges for edge in diagonals)
+
     def test_filter_edges(self):
         with pytest.raises(ValueError):
             utils.filter_edges([], "x")
