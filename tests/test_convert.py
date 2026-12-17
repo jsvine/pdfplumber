@@ -310,8 +310,10 @@ class Test(unittest.TestCase):
         )
 
         target_path = os.path.join(HERE, "comparisons/scotus-transcript-p1.txt")
-        target = open(target_path).read()
-        assert res.decode("utf-8") == target
+        with open(target_path, encoding="utf-8") as f:
+            target = f.read()
+        # Match the fixture's text-mode newline handling on Windows.
+        assert res.decode("utf-8").replace("\r\n", "\n") == target
 
     def test_page_to_dict(self):
         x = self.pdf.pages[0].to_dict(object_types=["char"])
