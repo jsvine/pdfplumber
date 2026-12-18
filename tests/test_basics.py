@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import io
 import logging
 import os
 import unittest
@@ -262,3 +263,36 @@ class Test(unittest.TestCase):
             assert page.artbox == (42.51969, 70.86613999999997, 552.75591, 827.71653)
             assert page.bleedbox == (0, 0.0, 623.62205, 870.23622)
             assert page.trimbox == (28.34646, 56.69290999999998, 566.92913, 841.88976)
+
+    def test_malformed_page_boxes(self):
+        def make_pdf(page_attrs):
+            objs = [
+                b"<< /Type /Catalog /Pages 2 0 R >>",
+                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                b"<< /Type /Page /Parent 2 0 R " + page_attrs.encode() + b" >>",
+            ]
+            out = bytearray(b"%PDF-1.4\n")
+            offsets = []
+            for i, body in enumerate(objs, 1):
+                offsets.append(len(out))
+                out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+            xref = len(out)
+            out += f"xref\n0 {len(objs) + 1}\n".encode()
+            out += b"0000000000 65535 f \n"
+            for offset in offsets:
+                out += f"{offset:010d} 00000 n \n".encode()
+            out += (
+                f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\n"
+                f"startxref\n{xref}\n%%EOF\n"
+            ).encode()
+            return bytes(out)
+
+        malformed_attrs = [
+            "",  # Missing /MediaBox
+            "/MediaBox [0 0 100]",  # Too few coordinates
+            "/MediaBox [0 0 100 100] /CropBox [0 0 50]",  # Truncated /CropBox
+        ]
+        for attrs in malformed_attrs:
+            pdf = pdfplumber.open(io.BytesIO(make_pdf(attrs)))
+            with pytest.raises(pdfplumber.utils.exceptions.MalformedPDFException):
+                pdf.pages
