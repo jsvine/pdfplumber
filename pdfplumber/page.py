@@ -163,6 +163,10 @@ def _normalize_box(box_raw: T_bbox, rotation: T_num = 0) -> T_bbox:
     # conventionally specified by their lower-left and upperright
     # corners, it is acceptable to specify any two diagonally opposite
     # corners."
+    if not isinstance(box_raw, (list, tuple)) or len(box_raw) != 4:
+        raise MalformedPDFException(
+            f"Bounding box must contain four coordinates: {box_raw}"
+        )
     if not all(isinstance(x, numbers.Number) for x in box_raw):  # pragma: nocover
         raise MalformedPDFException(
             f"Bounding box contains non-number coordinate(s): {box_raw}"
