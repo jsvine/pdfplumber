@@ -24,6 +24,7 @@ from pdfminer.psparser import PSLiteral
 
 from ._typing import T_bbox, T_obj
 from .utils import decode_text, geometry
+from .utils.exceptions import MalformedPDFException
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +132,10 @@ class PDFStructElement(Findable):
 
     def to_dict(self) -> Dict[str, Any]:
         """Return a compacted dict representation."""
-        r = asdict(self)
+        try:
+            r = asdict(self)
+        except RecursionError as e:
+            raise MalformedPDFException("Structure tree is too deeply nested") from e
         # Prune empty values (does not matter in which order)
         d = deque([r])
         while d:
@@ -388,6 +392,8 @@ class PDFStructTree(Findable):
 
         # Traverse depth-first, removing empty elements (unsure how to
         # do this non-recursively)
+        visited = set()
+
         def prune(elements: List[Any]) -> List[Any]:
             next_elements = []
             for ref in elements:
@@ -403,17 +409,26 @@ class PDFStructTree(Findable):
                         continue
                     elif "Obj" in obj:
                         ref = obj["Obj"]
-                element, children = s[repr(ref)]
+                key = repr(ref)
+                if key in visited:
+                    raise MalformedPDFException(
+                        "Structure tree contains a shared or cyclic element"
+                    )
+                visited.add(key)
+                element, children = s[key]
                 children = prune(children)
                 # See assertions below
                 if element is None or not children:
-                    del s[repr(ref)]
+                    del s[key]
                 else:
-                    s[repr(ref)] = element, children
+                    s[key] = element, children
                     next_elements.append(ref)
             return next_elements
 
-        prune(root)
+        try:
+            prune(root)
+        except RecursionError as e:
+            raise MalformedPDFException("Structure tree is too deeply nested") from e
         self._resolve_children(s)
 
     def _resolve_children(self, seen: Dict[str, Any]) -> None:
@@ -436,9 +451,16 @@ class PDFStructTree(Findable):
             if repr(ref) in seen:
                 parsed_root.append(ref)
         d = deque(parsed_root)
+        expanded = set()
         while d:
             ref = d.popleft()
-            element, children = seen[repr(ref)]
+            key = repr(ref)
+            if key in expanded:
+                raise MalformedPDFException(
+                    "Structure tree contains a shared or cyclic element"
+                )
+            expanded.add(key)
+            element, children = seen[key]
             assert element is not None, "Unparsed element"
             for child in children:
                 obj = resolve1(child)
