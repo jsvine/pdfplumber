@@ -804,8 +804,12 @@ def dedupe_chars(
     key = itemgetter(*("upright", "text"), *(extra_attrs or tuple()))
     pos_key = itemgetter("doctop", "x0")
 
+    def sort_key(char: T_obj) -> Tuple[Tuple[bool, Any], ...]:
+        # Attributes such as mcid and tag can be None on unmarked characters.
+        return tuple((value is None, value) for value in key(char))
+
     def yield_unique_chars(chars: T_obj_list) -> Generator[T_obj, None, None]:
-        sorted_chars = sorted(chars, key=key)
+        sorted_chars = sorted(chars, key=sort_key)
         for grp, grp_chars in itertools.groupby(sorted_chars, key=key):
             for y_cluster in cluster_objects(
                 list(grp_chars), itemgetter("doctop"), tolerance
