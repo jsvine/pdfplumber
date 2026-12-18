@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Clip a cropped curve's points to the crop box, so `Page.crop()` leaves no curve segments outside it and `extract_tables()` no longer picks up cells from outside the crop. ([#1449](https://github.com/jsvine/pdfplumber/issues/1449))
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
