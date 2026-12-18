@@ -276,6 +276,27 @@ class Test(unittest.TestCase):
                 page.curve_edges
             )
 
+    def test_table_curves_cropped_twice(self):
+        path = os.path.join(HERE, "pdfs/table-curves-polyline.pdf")
+        with pdfplumber.open(path) as pdf:
+            left = pdf.pages[0].crop((40, 130, 150, 210))
+            for view in (left.within_bbox(left.bbox), left.crop(left.bbox)):
+                assert len(view.curve_edges) == len(left.curve_edges)
+                assert view.extract_tables() == [[["A1"], ["A2"]]]
+
+    def test_curve_edges_crossing_crop_box(self):
+        # The horizontal rules run from x=50 to x=250, so both ends of each
+        # segment lie outside this crop box.
+        path = os.path.join(HERE, "pdfs/table-curves-polyline.pdf")
+        with pdfplumber.open(path) as pdf:
+            middle = pdf.pages[0].crop((100, 130, 200, 210))
+            rules = [
+                e
+                for e in middle.curve_edges
+                if e["orientation"] == "h" and e["x0"] == 100 and e["x1"] == 200
+            ]
+            assert sorted(e["top"] for e in rules) == [140, 170, 200]
+
     def test_cropped_curve_edges_within_bbox(self):
         path = os.path.join(HERE, "pdfs/table-curves-example.pdf")
         with pdfplumber.open(path) as pdf:
