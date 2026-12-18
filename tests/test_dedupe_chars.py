@@ -82,6 +82,16 @@ class Test(unittest.TestCase):
             == "UE 8. Circulation - Métabolismes"
         )
 
+    def test_nullable_extra_attrs(self):
+        char = {"text": "A", "upright": True, "doctop": 1, "x0": 2}
+        for attr, value in (("mcid", 0), ("tag", "P")):
+            with self.subTest(attr=attr):
+                unmarked = {**char, attr: None}
+                marked = {**char, attr: value}
+                chars = [unmarked, marked, dict(unmarked), dict(marked)]
+                result = pdfplumber.utils.dedupe_chars(chars, extra_attrs=(attr,))
+                assert result == [unmarked, marked]
+
     def test_extra_attrs(self):
         path = os.path.join(HERE, "pdfs/issue-1114-dedupe-chars.pdf")
         pdf = pdfplumber.open(path)
