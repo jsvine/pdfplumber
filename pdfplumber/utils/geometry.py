@@ -90,6 +90,16 @@ def clip_obj(obj: T_obj, bbox: T_bbox) -> Optional[T_obj]:
     copy["width"] = copy["x1"] - copy["x0"]
     copy["height"] = copy["bottom"] - copy["top"]
 
+    if "pts" in copy:
+        # A curve's segments are rebuilt from `pts`, so clipping only the extent
+        # would leave its edges outside the crop box (and `extract_tables` would
+        # pick up cells from outside it). Clamp each point into the clipped extent.
+        x0, x1 = copy["x0"], copy["x1"]
+        top, bottom = copy["top"], copy["bottom"]
+        copy["pts"] = [
+            (min(max(x, x0), x1), min(max(y, top), bottom)) for x, y in copy["pts"]
+        ]
+
     return copy
 
 
