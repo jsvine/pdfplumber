@@ -713,6 +713,15 @@ class CroppedPage(DerivedPage):
         }
         return self._objects
 
+    @property
+    def curve_edges(self) -> T_obj_list:
+        # Cropping a curve updates its bounding box but not its "pts", so the
+        # parent's curve edges are cropped instead of rebuilt from the points.
+        if hasattr(self, "_curve_edges"):
+            return self._curve_edges
+        self._curve_edges: T_obj_list = self._crop_fn(self.parent_page.curve_edges)
+        return self._curve_edges
+
 
 class FilteredPage(DerivedPage):
     def __init__(self, parent_page: Page, filter_fn: Callable[[T_obj], bool]):

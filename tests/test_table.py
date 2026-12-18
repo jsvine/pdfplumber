@@ -250,3 +250,60 @@ class Test(unittest.TestCase):
             assert t[-2][-2] == "Uncommon"
 
             assert len(page.extract_tables({"vertical_strategy": "lines_strict"})) == 0
+
+    def test_table_curves_cropped(self):
+        # A 2x2 table whose whole grid is drawn as a single polyline path.
+        # Cropping must clip the edges derived from the curve's points, not
+        # just the curve's bounding box.
+        path = os.path.join(HERE, "pdfs/table-curves-polyline.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            assert len(page.curves) == 1
+            assert page.extract_tables() == [[["A1", "B1"], ["A2", "B2"]]]
+
+            left = page.crop((40, 130, 150, 210))
+            assert max(e["x1"] for e in left.edges) <= 150
+            assert left.extract_tables() == [[["A1"], ["A2"]]]
+
+            right = page.crop((150, 130, 260, 210))
+            assert min(e["x0"] for e in right.edges) >= 150
+            assert right.extract_tables() == [[["B1"], ["B2"]]]
+
+            # within_bbox / outside_bbox keep whole curves, as before
+            inside = page.within_bbox((40, 130, 260, 210))
+            assert inside.extract_tables() == page.extract_tables()
+            assert len(page.outside_bbox((0, 0, 400, 100)).curve_edges) == len(
+                page.curve_edges
+            )
+
+    def test_table_curves_cropped_twice(self):
+        path = os.path.join(HERE, "pdfs/table-curves-polyline.pdf")
+        with pdfplumber.open(path) as pdf:
+            left = pdf.pages[0].crop((40, 130, 150, 210))
+            for view in (left.within_bbox(left.bbox), left.crop(left.bbox)):
+                assert len(view.curve_edges) == len(left.curve_edges)
+                assert view.extract_tables() == [[["A1"], ["A2"]]]
+
+    def test_curve_edges_crossing_crop_box(self):
+        # The horizontal rules run from x=50 to x=250, so both ends of each
+        # segment lie outside this crop box.
+        path = os.path.join(HERE, "pdfs/table-curves-polyline.pdf")
+        with pdfplumber.open(path) as pdf:
+            middle = pdf.pages[0].crop((100, 130, 200, 210))
+            rules = [
+                e
+                for e in middle.curve_edges
+                if e["orientation"] == "h" and e["x0"] == 100 and e["x1"] == 200
+            ]
+            assert sorted(e["top"] for e in rules) == [140, 170, 200]
+
+    def test_cropped_curve_edges_within_bbox(self):
+        path = os.path.join(HERE, "pdfs/table-curves-example.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            x0, top, x1, bottom = bbox = (0, 0, 400, page.height)
+            cropped = page.crop(bbox)
+            assert len(cropped.curve_edges)
+            for e in cropped.curve_edges:
+                assert x0 <= e["x0"] <= e["x1"] <= x1
+                assert top <= e["top"] <= e["bottom"] <= bottom
