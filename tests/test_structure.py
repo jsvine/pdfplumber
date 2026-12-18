@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 
+import io
 import os
 import re
 import unittest
 from collections import deque
 
+import pytest
 from pdfminer.pdftypes import resolve1
 
 import pdfplumber
@@ -1073,3 +1075,60 @@ class TestMany(unittest.TestCase):
             assert pdf.pages[0].structure_tree == HELLO1P
         with pdfplumber.open(path, pages=[1]) as pdf:
             assert pdf.structure_tree == HELLO1
+
+    def test_malformed_structure_trees(self):
+        def make_pdf(objs):
+            out = bytearray(b"%PDF-1.4\n")
+            offsets = []
+            for i, body in enumerate(objs, 1):
+                offsets.append(len(out))
+                out += f"{i} 0 obj\n".encode() + body.encode() + b"\nendobj\n"
+            xref = len(out)
+            out += f"xref\n0 {len(objs) + 1}\n".encode()
+            out += b"0000000000 65535 f \n"
+            for offset in offsets:
+                out += f"{offset:010d} 00000 n \n".encode()
+            out += (
+                f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\n"
+                f"startxref\n{xref}\n%%EOF\n"
+            ).encode()
+            return bytes(out)
+
+        base = [
+            "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>",
+        ]
+
+        # 5 -> 6 -> 5 cycle in /K
+        cyclic = make_pdf(
+            base
+            + [
+                "<< /Type /StructTreeRoot /K [5 0 R] >>",
+                "<< /Type /StructElem /S /Document /P 4 0 R /K [6 0 R] >>",
+                "<< /Type /StructElem /S /P /P 5 0 R /K [5 0 R] >>",
+            ]
+        )
+
+        # Each element lists the next one twice: an exponentially expanding DAG
+        shared_objs = base + ["<< /Type /StructTreeRoot /K [5 0 R] >>"]
+        for i in range(8):
+            num = 5 + i
+            parent = "4 0 R" if i == 0 else f"{num - 1} 0 R"
+            kids = "[0]" if i == 7 else f"[{num + 1} 0 R {num + 1} 0 R]"
+            shared_objs.append(f"<< /Type /StructElem /S /P /P {parent} /K {kids} >>")
+        shared = make_pdf(shared_objs)
+
+        # Deep linear chain (would blow Python's recursion limit)
+        deep_objs = base + ["<< /Type /StructTreeRoot /K [5 0 R] >>"]
+        for i in range(1500):
+            num = 5 + i
+            parent = "4 0 R" if i == 0 else f"{num - 1} 0 R"
+            kids = "[0]" if i == 1499 else f"[{num + 1} 0 R]"
+            deep_objs.append(f"<< /Type /StructElem /S /P /P {parent} /K {kids} >>")
+        deep = make_pdf(deep_objs)
+
+        for data in (cyclic, shared, deep):
+            with pdfplumber.open(io.BytesIO(data)) as pdf:
+                with pytest.raises(pdfplumber.utils.exceptions.MalformedPDFException):
+                    pdf.structure_tree
