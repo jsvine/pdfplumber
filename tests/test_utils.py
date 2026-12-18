@@ -287,6 +287,31 @@ class Test(unittest.TestCase):
             assert wordsB[2]["text"] == "al."
             assert wordsC[2]["text"] == "al"
 
+    def test_extract_words_empty_text_char(self):
+        # A char with empty text (e.g., a glyph that the font's ToUnicode
+        # CMap maps to an empty string) should not split the word around it
+        def char(text, x0):
+            return {
+                "text": text,
+                "x0": x0,
+                "x1": x0 + 5,
+                "top": 0,
+                "bottom": 10,
+                "doctop": 0,
+                "upright": True,
+            }
+
+        chars = [char(t, i * 5) for i, t in enumerate(["H", "e", "l", "", "l", "o"])]
+        assert [w["text"] for w in utils.extract_words(chars)] == ["Hello"]
+        assert utils.extract_text(chars) == "Hello"
+
+        words = utils.extract_words(chars, split_at_punctuation=True)
+        assert [w["text"] for w in words] == ["Hello"]
+
+        chars[3]["text"] = "-"
+        words = utils.extract_words(chars, split_at_punctuation=True)
+        assert [w["text"] for w in words] == ["Hel", "-", "lo"]
+
     def test_extract_text_punctuation(self):
         path = os.path.join(HERE, "pdfs/test-punkt.pdf")
         with pdfplumber.open(path) as pdf:

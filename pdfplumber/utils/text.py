@@ -618,7 +618,7 @@ class WordExtractor:
             if not self.keep_blank_chars and text.isspace():
                 yield from start_next_word(None)
 
-            elif text in self.split_at_punctuation:
+            elif text and text in self.split_at_punctuation:
                 yield from start_next_word(char)
                 yield from start_next_word(None)
 

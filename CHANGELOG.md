@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Fix word extraction splitting a word around a character whose text is empty (e.g., a glyph that the font's `ToUnicode` CMap maps to an empty string); such a character was treated as punctuation even when `split_at_punctuation` was off, producing an empty word and an extra space in `extract_text()` (h/t @rodrigomcps).
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
