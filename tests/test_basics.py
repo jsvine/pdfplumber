@@ -73,6 +73,18 @@ class Test(unittest.TestCase):
         cropped = page.crop(h0_bbox)
         assert len(cropped.annots) == len(cropped.hyperlinks) == 1
 
+    def test_derived_pages_preserve_annotation_crops(self):
+        page = self.pdf_2.pages[0]
+        link_bbox = pdfplumber.utils.obj_to_bbox(page.hyperlinks[0])
+        outside = page.outside_bbox(link_bbox)
+        assert not outside.hyperlinks
+        assert not outside.crop(page.bbox).hyperlinks
+
+        cropped = page.crop(link_bbox)
+        filtered = cropped.filter(lambda obj: True)
+        assert filtered.annots == cropped.annots
+        assert len(page.annots) == 13
+
     def test_annots_rotated(self):
         def get_annot(filename, n=0):
             path = os.path.join(HERE, "pdfs", filename)

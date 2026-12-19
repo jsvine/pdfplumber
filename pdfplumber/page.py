@@ -329,11 +329,7 @@ class Page(Container):
             return parsed
 
         raw = resolve_all(self.page_obj.annots) or []
-        parsed = list(map(parse, raw))
-        if isinstance(self, CroppedPage):
-            return self._crop_fn(parsed)
-        else:
-            return parsed
+        return list(map(parse, raw))
 
     @property
     def hyperlinks(self) -> T_obj_list:
@@ -653,6 +649,10 @@ class DerivedPage(Page):
         self.flush_cache(Container.cached_properties)
         self.get_textmap = lru_cache()(self._get_textmap)
 
+    @property
+    def annots(self) -> T_obj_list:
+        return self.parent_page.annots
+
 
 def test_proposed_bbox(bbox: T_bbox, parent_bbox: T_bbox) -> None:
     bbox_area = utils.calculate_area(bbox)
@@ -703,6 +703,10 @@ class CroppedPage(DerivedPage):
             self.bbox = parent_page.bbox
         else:
             self.bbox = crop_bbox
+
+    @property
+    def annots(self) -> T_obj_list:
+        return self._crop_fn(self.parent_page.annots)
 
     @property
     def objects(self) -> Dict[str, T_obj_list]:
