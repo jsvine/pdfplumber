@@ -35,6 +35,19 @@ class Test(unittest.TestCase):
         self.im.draw_vlines([10])
         self.im.draw_hlines([10])
 
+    def test_draw_rect_stroke_at_different_resolutions(self):
+        for scale in (1, 3):
+            im = self.pdf.pages[0].to_image(resolution=72 * scale)
+            im.draw_rect((10, 10, 20, 20), stroke="red", stroke_width=3)
+
+            # The outline should cover the outer three pixels on each side.
+            start, mid, end = 10 * scale, 15 * scale, 20 * scale
+            expected = list(range(start, start + 3)) + list(range(end - 3, end))
+            pixels = im.annotated.load()
+            red = (255, 0, 0)
+            assert [x for x in range(end + 1) if pixels[x, mid] == red] == expected
+            assert [y for y in range(end + 1) if pixels[mid, y] == red] == expected
+
     def test_width_height(self):
         p = self.pdf.pages[0]
         with pytest.raises(ValueError):
