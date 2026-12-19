@@ -209,6 +209,10 @@ class Page(Container):
         # page should be rotated clockwise when displayed or printed. The value
         # must be a multiple of 90. Default value: 0"
         _rotation = get_attr("Rotate", 0)
+        if isinstance(_rotation, bool) or not isinstance(_rotation, numbers.Number):
+            raise MalformedPDFException(
+                f"Page /Rotate must be a number: {_rotation!r}"
+            )
         self.rotation = _rotation % 360
 
         mb_raw = _normalize_box(get_attr("MediaBox"), self.rotation)
@@ -280,13 +284,35 @@ class Page(Container):
             return pt
 
         def parse(annot: T_obj) -> T_obj:
-            _a, _b, _c, _d = annot["Rect"]
+            if not isinstance(annot, dict):
+                raise MalformedPDFException(
+                    f"Annotation must be a dictionary: {annot!r}"
+                )
+
+            rect = annot.get("Rect")
+            if not (
+                isinstance(rect, (list, tuple))
+                and len(rect) == 4
+                and all(
+                    isinstance(x, numbers.Number) and not isinstance(x, bool)
+                    for x in rect
+                )
+            ):
+                raise MalformedPDFException(
+                    f"Annotation /Rect must be a list of 4 numbers: {rect!r}"
+                )
+
+            _a, _b, _c, _d = rect
             pt0 = rotate_point((_a, _b), self.rotation)
             pt1 = rotate_point((_c, _d), self.rotation)
             rh = self.root_page.height
             x0, top, x1, bottom = _invert_box(_normalize_box((*pt0, *pt1)), rh)
 
             a = annot.get("A", {})
+            if not isinstance(a, dict):
+                raise MalformedPDFException(
+                    f"Annotation /A must be a dictionary: {a!r}"
+                )
             extras = {
                 "uri": a.get("URI"),
                 "title": annot.get("T"),
@@ -294,11 +320,19 @@ class Page(Container):
             }
             for k, v in extras.items():
                 if v is not None:
+                    if not isinstance(v, (bytes, str)):
+                        raise MalformedPDFException(
+                            f"Annotation {k} must be a string: {v!r}"
+                        )
                     try:
-                        extras[k] = v.decode("utf-8")
+                        extras[k] = (
+                            v.decode("utf-8") if isinstance(v, bytes) else v
+                        )
                     except UnicodeDecodeError:
                         try:
-                            extras[k] = v.decode("utf-16")
+                            extras[k] = (
+                                v.decode("utf-16") if isinstance(v, bytes) else v
+                            )
                         except UnicodeDecodeError:
                             if self.pdf.raise_unicode_errors:
                                 raise
