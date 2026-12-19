@@ -240,6 +240,38 @@ class Test(unittest.TestCase):
                 extra_attrs=["non_stroking_color", "fontname"],
             )
 
+    def test_extra_attrs_preserve_reading_order(self):
+        def char(text, x, y, size):
+            return {
+                "text": text,
+                "x0": x,
+                "x1": x + 5,
+                "top": y,
+                "bottom": y + size,
+                "doctop": y,
+                "upright": True,
+                "size": size,
+            }
+
+        # The PDF stores two rows of text in column order.
+        chars = [
+            char("A", 0, 0, 9),
+            char("C", 0, 20, 10),
+            char("B", 5, 0, 9),
+            char("D", 5, 20, 9),
+            char("E", 10, 20, 10),
+        ]
+        words = utils.extract_words(chars, extra_attrs=["size"])
+        assert [(w["text"], w["size"]) for w in words] == [
+            ("AB", 9),
+            ("C", 10),
+            ("D", 9),
+            ("E", 10),
+        ]
+
+        flow = utils.extract_words(chars, extra_attrs=["size"], use_text_flow=True)
+        assert [w["text"] for w in flow] == ["A", "C", "B", "D", "E"]
+
     def test_extract_words_punctuation(self):
         path = os.path.join(HERE, "pdfs/test-punkt.pdf")
         with pdfplumber.open(path) as pdf:

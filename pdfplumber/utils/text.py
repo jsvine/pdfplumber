@@ -533,6 +533,7 @@ class WordExtractor:
           self.vertical_ttb
         - The x0, top, x1, and bottom attributes of prev_char and
           curr_char
+        - Whether the characters differ in any requested extra_attrs
         - The self.x_tolerance and self.y_tolerance settings. Note: In
           this case, x/y refer to those directions for non-rotated text.
           For vertical text, they are flipped. A more accurate terminology
@@ -552,6 +553,10 @@ class WordExtractor:
         compare, while horizontal_ltr/vertical_ttb determine the direction
         of the comparison.
         """
+        for attr in self.extra_attrs:
+            if prev_char[attr] != curr_char[attr]:
+                return True
+
         # Note: Due to the grouping step earlier in the process,
         # curr_char["upright"] will always equal prev_char["upright"].
         if direction in ("ltr", "rtl"):
@@ -664,10 +669,9 @@ class WordExtractor:
     def iter_extract_tuples(
         self, chars: T_obj_iter
     ) -> Generator[Tuple[T_obj, T_obj_list], None, None]:
-        grouping_key = itemgetter("upright", *self.extra_attrs)
-        grouped_chars = itertools.groupby(chars, grouping_key)
+        grouped_chars = itertools.groupby(chars, itemgetter("upright"))
 
-        for keyvals, char_group in grouped_chars:
+        for _, char_group in grouped_chars:
             line_groups = (
                 [(char_group, self.char_dir)]
                 if self.use_text_flow

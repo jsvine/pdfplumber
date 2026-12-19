@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Preserve reading order in `extract_words` when `extra_attrs` vary across lines and `use_text_flow=False`. ([#1255](https://github.com/jsvine/pdfplumber/issues/1255))
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
