@@ -139,7 +139,7 @@ class PageImage:
         _x1, _bottom = self._reproject((x1, bottom))
         return (_x0, _top, _x1, _bottom)
 
-    def _reproject(self, coord: T_point) -> Tuple[int, int]:
+    def _reproject_unrounded(self, coord: T_point) -> T_point:
         """
         Given an (x0, top) tuple from the *root* coordinate system,
         return an (x0, top) tuple in the *image* coordinate system.
@@ -147,7 +147,11 @@ class PageImage:
         x0, top = coord
         _x0 = (x0 - self.bbox[0]) * self.scale
         _top = (top - self.bbox[1]) * self.scale
-        return (int(_x0), int(_top))
+        return (_x0, _top)
+
+    def _reproject(self, coord: T_point) -> Tuple[int, int]:
+        x0, top = self._reproject_unrounded(coord)
+        return (int(x0), int(top))
 
     def reset(self) -> "PageImage":
         self.annotated = PIL.Image.new("RGB", self.original.size)
@@ -269,14 +273,17 @@ class PageImage:
             bbox = (obj["x0"], obj["top"], obj["x1"], obj["bottom"])
 
         x0, top, x1, bottom = bbox
+        # Inset the outline in pixels, keeping subpixel coordinates until then.
+        x0, top = self._reproject_unrounded((x0, top))
+        x1, bottom = self._reproject_unrounded((x1, bottom))
         half = stroke_width / 2
         x0 = min(x0 + half, (x0 + x1) / 2)
         top = min(top + half, (top + bottom) / 2)
         x1 = max(x1 - half, (x0 + x1) / 2)
         bottom = max(bottom - half, (top + bottom) / 2)
 
-        fill_bbox = self._reproject_bbox((x0, top, x1, bottom))
-        self.draw.rectangle(fill_bbox, fill, COLORS.TRANSPARENT)
+        x0, top, x1, bottom = map(int, (x0, top, x1, bottom))
+        self.draw.rectangle((x0, top, x1, bottom), fill, COLORS.TRANSPARENT)
 
         if stroke_width > 0:
             segments = [
@@ -285,7 +292,8 @@ class PageImage:
                 ((x0, top), (x0, bottom)),  # left
                 ((x1, top), (x1, bottom)),  # right
             ]
-            self.draw_lines(segments, stroke=stroke, stroke_width=stroke_width)
+            for segment in segments:
+                self.draw.line(segment, fill=stroke, width=stroke_width)
         return self
 
     def draw_rects(
