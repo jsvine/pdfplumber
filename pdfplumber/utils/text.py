@@ -31,6 +31,12 @@ DEFAULT_Y_DENSITY = 13
 DEFAULT_LINE_DIR: T_dir = "ttb"
 DEFAULT_CHAR_DIR: T_dir = "ltr"
 
+# Layout extraction converts page dimensions and character offsets into
+# space/newline padding. Both can be arbitrarily large in malformed PDFs, so
+# cap the resulting layout dimensions to prevent unbounded allocations.
+MAX_LAYOUT_WIDTH_CHARS = 1000
+MAX_LAYOUT_HEIGHT_CHARS = 1000
+
 LIGATURES = {
     "ﬀ": "ff",
     "ﬃ": "ffi",
@@ -40,6 +46,22 @@ LIGATURES = {
     "ﬆ": "st",
     "ﬅ": "st",
 }
+
+
+def _clamp_layout_chars(value: T_num, maximum: int) -> int:
+    if not (value > 0):
+        return 0
+    if value >= maximum:
+        return maximum
+    return int(round(value))
+
+
+def _layout_chars_from_points(points: T_num, density: T_num, maximum: int) -> int:
+    if not (points > 0) or not (density > 0):
+        return 0
+    if points >= maximum * density:
+        return maximum
+    return int(round(points / density))
 
 
 def get_line_cluster_key(line_dir: T_dir) -> Callable[[T_obj], T_num]:
@@ -309,20 +331,33 @@ class WordMap:
                     raise ValueError(
                         "`layout_width` and `layout_width_chars` cannot both be set."
                     )
+                layout_width_chars = _clamp_layout_chars(
+                    layout_width_chars, MAX_LAYOUT_WIDTH_CHARS
+                )
             else:
-                layout_width_chars = int(round(layout_width / x_density))
+                layout_width_chars = _layout_chars_from_points(
+                    layout_width, x_density, MAX_LAYOUT_WIDTH_CHARS
+                )
 
             if layout_height_chars:
                 if layout_height:
                     raise ValueError(
                         "`layout_height` and `layout_height_chars` cannot both be set."
                     )
+                layout_height_chars = _clamp_layout_chars(
+                    layout_height_chars, MAX_LAYOUT_HEIGHT_CHARS
+                )
             else:
-                layout_height_chars = int(round(layout_height / y_density))
+                layout_height_chars = _layout_chars_from_points(
+                    layout_height, y_density, MAX_LAYOUT_HEIGHT_CHARS
+                )
 
             blank_line = [(" ", None)] * layout_width_chars
+            max_x_dist = layout_width_chars or MAX_LAYOUT_WIDTH_CHARS
+            max_y_dist = layout_height_chars or MAX_LAYOUT_HEIGHT_CHARS
         else:
             blank_line = []
+            max_x_dist = max_y_dist = 0
 
         num_newlines = 0
 
@@ -353,7 +388,9 @@ class WordMap:
                 line_position = line_position_key(line_tuples[0][0])
                 y_dist_raw = line_position - (y_origin + y_shift)
                 adj = -1 if line_dir in ["btt", "rtl"] else 1
-                y_dist = y_dist_raw * adj / y_density
+                y_dist = _layout_chars_from_points(
+                    y_dist_raw * adj, y_density, max_y_dist
+                )
             else:
                 y_dist = 0
             num_newlines_prepend = max(
@@ -383,7 +420,9 @@ class WordMap:
                     char_position = char_position_key(word)
                     x_dist_raw = char_position - (x_origin + x_shift)
                     adj = -1 if char_dir in ["btt", "rtl"] else 1
-                    x_dist = x_dist_raw * adj / x_density
+                    x_dist = _layout_chars_from_points(
+                        x_dist_raw * adj, x_density, max_x_dist
+                    )
                 else:
                     x_dist = 0
 
@@ -410,7 +449,7 @@ class WordMap:
                 _textmap.append(("\n", None))
 
             # Remove terminal newline
-            if _textmap[-1] == ("\n", None):
+            if _textmap and _textmap[-1] == ("\n", None):
                 _textmap = _textmap[:-1]
 
         return TextMap(
