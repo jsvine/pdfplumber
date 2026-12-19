@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import io
 import logging
 import os
 import unittest
@@ -11,6 +12,40 @@ from pdfplumber import table
 logging.disable(logging.ERROR)
 
 HERE = os.path.abspath(os.path.dirname(__file__))
+
+
+def _pdf_with_overflowed_text():
+    overflow = b"9" * 309 + b".0"
+    content = (
+        b"q " + overflow + b" 0 0 " + overflow + b" 0 0 cm "
+        b"BT /F1 12 Tf 0 700 Td (AB) Tj ET Q"
+    )
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 800] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length "
+        + str(len(content)).encode()
+        + b" >>\nstream\n"
+        + content
+        + b"\nendstream",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, obj in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += ("%d 0 obj\n" % number).encode() + obj + b"\nendobj\n"
+    xref = len(out)
+    out += ("xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)).encode()
+    for offset in offsets:
+        out += ("%010d 00000 n \n" % offset).encode()
+    out += (
+        "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+        % (len(objects) + 1, xref)
+    ).encode()
+    return bytes(out)
 
 
 class Test(unittest.TestCase):
@@ -250,3 +285,19 @@ class Test(unittest.TestCase):
             assert t[-2][-2] == "Uncommon"
 
             assert len(page.extract_tables({"vertical_strategy": "lines_strict"})) == 0
+
+    def test_text_strategy_with_nan_word_centers(self):
+        with pdfplumber.open(io.BytesIO(_pdf_with_overflowed_text())) as pdf:
+            page = pdf.pages[0]
+            assert len(page.chars) == 2
+            assert all(char["x0"] != char["x0"] for char in page.chars)
+            assert page.extract_tables({"vertical_strategy": "text"}) == []
+            assert (
+                page.extract_tables(
+                    {
+                        "vertical_strategy": "text",
+                        "horizontal_strategy": "text",
+                    }
+                )
+                == []
+            )

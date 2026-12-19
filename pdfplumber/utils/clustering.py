@@ -49,17 +49,15 @@ def cluster_objects(
     if not callable(key_fn):
         key_fn = itemgetter(key_fn)
 
-    values = map(key_fn, xs)
-    cluster_dict = make_cluster_dict(values, tolerance)
+    keyed = [(x, key_fn(x)) for x in xs]
+    cluster_dict = make_cluster_dict((key for _, key in keyed), tolerance)
 
     get_0, get_1 = itemgetter(0), itemgetter(1)
 
     if preserve_order:
-        cluster_tuples = [(x, cluster_dict.get(key_fn(x))) for x in xs]
+        cluster_tuples = [(x, cluster_dict[key]) for x, key in keyed]
     else:
-        cluster_tuples = sorted(
-            ((x, cluster_dict.get(key_fn(x))) for x in xs), key=get_1
-        )
+        cluster_tuples = sorted(((x, cluster_dict[key]) for x, key in keyed), key=get_1)
 
     grouped = itertools.groupby(cluster_tuples, key=get_1)
 

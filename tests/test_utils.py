@@ -47,6 +47,20 @@ class Test(unittest.TestCase):
         assert utils.cluster_objects(b, "x", 0) == [[b[0], b[1]], [b[2], b[3]]]
         assert utils.cluster_objects(b, 7, 0) == [[b[0]], [b[1], b[2], b[3]]]
 
+    def test_cluster_objects_computed_nan_key(self):
+        items = [{"x": float("nan")}, {"x": float("nan")}]
+        calls = []
+
+        def get_key(item):
+            calls.append(item)
+            return (item["x"] + item["x"]) / 2
+
+        clusters = utils.cluster_objects(items, get_key, 1)
+        assert len(clusters) == 2
+        assert all(len(cluster) == 1 for cluster in clusters)
+        assert {id(cluster[0]) for cluster in clusters} == {id(item) for item in items}
+        assert len(calls) == len(items)
+
     def test_resolve(self):
         annot = self.pdf.annots[0]
         annot_ad0 = utils.resolve(annot["data"]["A"]["D"][0])
