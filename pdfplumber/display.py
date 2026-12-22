@@ -66,15 +66,19 @@ def get_page_image(
 
     pdfium_page = pdfium_doc.get_page(page_ix)
 
-    img: PIL.Image.Image = pdfium_page.render(
-        # Modifiable arguments
-        scale=resolution / 72,
-        no_smoothtext=not antialias,
-        no_smoothpath=not antialias,
-        no_smoothimage=not antialias,
-        # Non-modifiable arguments
-        prefer_bgrx=True,
-    ).to_pil()
+    try:
+        img: PIL.Image.Image = pdfium_page.render(
+            # Modifiable arguments
+            scale=resolution / 72,
+            no_smoothtext=not antialias,
+            no_smoothpath=not antialias,
+            no_smoothimage=not antialias,
+            # Non-modifiable arguments
+            prefer_bgrx=True,
+        ).to_pil()
+    # Raised when the page is too large to render
+    except (pypdfium2.PdfiumError, OverflowError) as e:
+        raise MalformedPDFException(e)
     pdfium_doc.close()
 
     return img.convert("RGB")

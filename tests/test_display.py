@@ -10,6 +10,7 @@ import pytest
 
 import pdfplumber
 from pdfplumber.table import TableFinder
+from pdfplumber.utils.exceptions import MalformedPDFException
 
 logging.disable(logging.ERROR)
 
@@ -65,6 +66,21 @@ class Test(unittest.TestCase):
         path = os.path.join(HERE, "pdfs/nics-background-checks-2015-11.pdf")
         page = pdfplumber.PDF(io.BytesIO(open(path, "rb").read())).pages[0]
         page.to_image()
+
+    def test_oversized_page_to_image(self):
+        # https://github.com/jsvine/pdfplumber/issues/1481
+        # PDFium cannot create a bitmap this wide (2 ** 27 pixels)
+        raw = (
+            b"%PDF-1.4\n"
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R"
+            b" /MediaBox [0 0 134217728 1] >>\nendobj\n"
+            b"trailer\n<< /Size 4 /Root 1 0 R >>\n%%EOF\n"
+        )
+        with pdfplumber.open(io.BytesIO(raw)) as pdf:
+            with pytest.raises(MalformedPDFException):
+                pdf.pages[0].to_image()
 
     def test_curves(self):
         path = os.path.join(HERE, "../examples/pdfs/ag-energy-round-up-2017-02-24.pdf")
