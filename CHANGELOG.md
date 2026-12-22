@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Raise `MalformedPDFException`, rather than an uncaught `PdfiumError` or `OverflowError`, when `Page.to_image()` is called on a page too large for PDFium to render. ([#1481](https://github.com/jsvine/pdfplumber/issues/1481))
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
