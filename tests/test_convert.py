@@ -10,6 +10,7 @@ from subprocess import PIPE, Popen
 import pytest
 
 import pdfplumber
+from pdfplumber.cli import parse_args
 
 logging.disable(logging.ERROR)
 
@@ -316,3 +317,36 @@ class Test(unittest.TestCase):
     def test_page_to_dict(self):
         x = self.pdf.pages[0].to_dict(object_types=["char"])
         assert len(x["chars"]) == len(self.pdf.pages[0].chars)
+
+
+@pytest.mark.parametrize(
+    "spec, message",
+    [
+        ("5-3", "Page range start must not exceed its end"),
+        ("0", "Page numbers must be positive"),
+        ("0-3", "Page numbers must be positive"),
+        ("3-0", "Page numbers must be positive"),
+        ("0-0", "Page numbers must be positive"),
+        ("-1", "Expected a positive page number or range"),
+        ("1--2", "Expected a positive page number or range"),
+        ("abc", "Expected a positive page number or range"),
+        ("1-2-3", "Expected a positive page number or range"),
+    ],
+)
+def test_invalid_page_spec(spec, message, capsys):
+    with pytest.raises(SystemExit) as exc:
+        parse_args([f"--pages={spec}"])
+    assert exc.value.code == 2
+    assert f"argument --pages: {message}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "spec, expected",
+    [("1", [1]), ("2-4", [2, 3, 4]), ("3-3", [3]), (" 2 ", [2])],
+)
+def test_valid_page_spec(spec, expected):
+    assert parse_args(["--pages", spec]).pages == expected
+
+
+def test_multiple_page_specs():
+    assert parse_args(["--pages", "5", "1-2", "2-2"]).pages == [5, 1, 2, 2]

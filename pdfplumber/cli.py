@@ -13,11 +13,20 @@ if len(sys.argv) == 1:
 
 
 def parse_page_spec(p_str: str) -> List[int]:
-    if "-" in p_str:
-        start, end = map(int, p_str.split("-"))
-        return list(range(start, end + 1))
-    else:
-        return [int(p_str)]
+    try:
+        if "-" in p_str:
+            start, end = map(int, p_str.split("-"))
+        else:
+            start = end = int(p_str)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"Expected a positive page number or range: {p_str!r}"
+        )
+    if start < 1 or end < 1:
+        raise argparse.ArgumentTypeError("Page numbers must be positive")
+    if start > end:
+        raise argparse.ArgumentTypeError("Page range start must not exceed its end")
+    return list(range(start, end + 1))
 
 
 def parse_args(args_raw: List[str]) -> argparse.Namespace:
