@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Include CSV columns for attributes that appear on any object, not only the first object of each type on a page, so values such as `mcid` are no longer silently dropped by `to_csv()`.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
