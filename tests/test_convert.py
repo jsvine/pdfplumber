@@ -10,6 +10,7 @@ from subprocess import PIPE, Popen
 import pytest
 
 import pdfplumber
+from pdfplumber.container import Container
 
 logging.disable(logging.ERROR)
 
@@ -187,6 +188,24 @@ class Test(unittest.TestCase):
         io.seek(0)
         c_from_io = io.read()
         assert c == c_from_io
+
+    def test_csv_columns_from_all_objects(self):
+        class FakePage(Container):
+            pages = None
+
+            @property
+            def objects(self):
+                return {
+                    "char": [
+                        {"object_type": "char", "text": "a", "x0": 0},
+                        {"object_type": "char", "text": "b", "x0": 1, "mcid": 7},
+                    ]
+                }
+
+        rows = FakePage().to_csv(object_types=["char"]).split("\r\n")
+        header = rows[0].split(",")
+        assert "mcid" in header
+        assert rows[2].split(",")[header.index("mcid")] == "7"
 
     def test_csv_all_types(self):
         c = self.pdf.to_csv(object_types=None)
