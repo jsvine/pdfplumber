@@ -161,8 +161,8 @@ class Container(object):
                 objs = getattr(page, t + "s")
                 if len(objs):
                     serialized += serializer.serialize(objs)
-                    new_keys = [k for k, v in objs[0].items() if type(v) is not dict]
-                    fields = fields.union(set(new_keys))
+                    for obj in objs:
+                        fields.update(k for k, v in obj.items() if type(v) is not dict)
 
         non_req_cols = CSV_COLS_TO_PREPEND + list(
             sorted(set(fields) - set(CSV_COLS_REQUIRED + CSV_COLS_TO_PREPEND))
