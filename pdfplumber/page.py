@@ -18,6 +18,7 @@ from warnings import warn
 
 from pdfminer.converter import PDFPageAggregator
 from pdfminer.layout import (
+    LAParams,
     LTChar,
     LTComponent,
     LTContainer,
@@ -26,7 +27,7 @@ from pdfminer.layout import (
     LTPage,
     LTTextContainer,
 )
-from pdfminer.pdfinterp import PDFPageInterpreter, PDFStackT
+from pdfminer.pdfinterp import PDFPageInterpreter, PDFResourceManager, PDFStackT
 from pdfminer.pdfpage import PDFPage
 from pdfminer.psparser import PSLiteral
 
@@ -111,11 +112,20 @@ class PDFPageAggregatorWithMarkedContent(PDFPageAggregator):
     """Extract layout from a specific page, adding marked-content IDs to
     objects where found."""
 
-    cur_mcid: Optional[int] = None
-    cur_tag: Optional[str] = None
+    def __init__(
+        self,
+        rsrcmgr: PDFResourceManager,
+        pageno: int = 1,
+        laparams: Optional[LAParams] = None,
+    ) -> None:
+        super().__init__(rsrcmgr, pageno=pageno, laparams=laparams)
+        self.cur_tag: Optional[str] = None
+        self.cur_mcid: Optional[int] = None
+        self._tag_stack: List[Tuple[Optional[str], Optional[int]]] = []
 
     def begin_tag(self, tag: PSLiteral, props: Optional[PDFStackT] = None) -> None:
         """Handle beginning of tag, setting current MCID if any."""
+        self._tag_stack.append((self.cur_tag, self.cur_mcid))
         self.cur_tag = decode_text(tag.name)
         if isinstance(props, dict) and "MCID" in props:
             self.cur_mcid = props["MCID"]
@@ -123,9 +133,9 @@ class PDFPageAggregatorWithMarkedContent(PDFPageAggregator):
             self.cur_mcid = None
 
     def end_tag(self) -> None:
-        """Handle beginning of tag, clearing current MCID."""
-        self.cur_tag = None
-        self.cur_mcid = None
+        """Restore the enclosing marked-content sequence, if any."""
+        if self._tag_stack:
+            self.cur_tag, self.cur_mcid = self._tag_stack.pop()
 
     def tag_cur_item(self) -> None:
         """Add current MCID to what we hope to be the most recent object created
