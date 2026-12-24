@@ -84,12 +84,12 @@ def add_text_to_mcids(pdf: PDF, data: List[Dict[str, Any]]) -> None:
         el = d.popleft()
         if "children" in el:
             d.extend(el["children"])
-        pageno = el.get("page_number")
-        if pageno is None:
+        if "mcids" not in el:
             continue
-        text_contents = page_contents[pageno]
-        if "mcids" in el:
-            el["text"] = [text_contents[mcid] for mcid in el["mcids"]]
+        default_pages = [el.get("page_number")] * len(el["mcids"])
+        pages = el.get("mcid_page_numbers", default_pages)
+        if any(pages):
+            el["text"] = [page_contents[p][mcid] for p, mcid in zip(pages, el["mcids"])]
 
 
 def main(args_raw: List[str] = sys.argv[1:]) -> None:

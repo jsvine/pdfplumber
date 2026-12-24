@@ -60,6 +60,10 @@ each element will also have a `page_number` attribute, which is the
 number of the page containing (partially or completely) this element,
 indexed from 1 (for consistency with `pdfplumber.Page`).
 
+An element can continue onto another page. If any of its `mcids` is not
+on `page_number`, the element also has `mcid_page_numbers`, with one page
+number for each item of `mcids`.
+
 You can also access the underlying `PDFStructTree` object for more
 flexibility, including visual debugging.  For instance to plot the
 bounding boxes of the contents of all of the `TD` elements on the
