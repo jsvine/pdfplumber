@@ -3,6 +3,8 @@
 import os
 import unittest
 
+from pdfminer.pdftypes import PDFStream
+
 import pdfplumber
 
 HERE = os.path.abspath(os.path.dirname(__file__))
@@ -53,3 +55,30 @@ class TestMCIDs(unittest.TestCase):
         assert line_mcids & {1, 14}
         assert curve_mcids & {1, 14}
         # No rects to test unfortunately!
+
+    def test_nested_marked_content(self):
+        path = os.path.join(HERE, "pdfs/mcid_example.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            # Draw a line at each nesting level, then another outside both tags.
+            stream = PDFStream(
+                {},
+                b"""
+                /P <</MCID 0>> BDC
+                    1 1 m 3 1 l S
+                    /Span <</MCID 1>> BDC
+                        1 2 m 3 2 l S
+                    EMC
+                    1 3 m 3 3 l S
+                EMC
+                1 4 m 3 4 l S
+                """,
+            )
+            stream.set_objid(1, 0)
+            page.page_obj.contents = [stream]
+            assert [(line["tag"], line["mcid"]) for line in page.lines] == [
+                ("P", 0),
+                ("Span", 1),
+                ("P", 0),
+                (None, None),
+            ]
