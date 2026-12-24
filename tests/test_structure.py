@@ -8,6 +8,7 @@ from collections import deque
 from pdfminer.pdftypes import resolve1
 
 import pdfplumber
+from pdfplumber.cli import add_text_to_mcids
 from pdfplumber.structure import PDFStructTree
 
 HERE = os.path.abspath(os.path.dirname(__file__))
@@ -972,6 +973,77 @@ class TestUnparsed(unittest.TestCase):
 
         pdf = pdfplumber.open(path, pages=[2])
         assert pdf.structure_tree == PVSTRUCT2
+
+
+def walk(tree):
+    for element in tree:
+        yield element
+        yield from walk(element.get("children", []))
+
+
+def mcids(tree):
+    return [mcid for element in walk(tree) for mcid in element.get("mcids", [])]
+
+
+class TestPageBreaks(unittest.TestCase):
+    """An element can have marked content on more than one page."""
+
+    def test_browser_pdf(self):
+        # Printed to a tagged PDF by a Chromium browser. The first paragraph
+        # starts on page 1 and ends on page 2.
+        path = os.path.join(HERE, "pdfs/structure-page-break.pdf")
+        with pdfplumber.open(path) as pdf:
+            assert [mcids(page.structure_tree) for page in pdf.pages] == [
+                [0, 1],
+                [0],
+                [0],
+            ]
+            tree = pdf.structure_tree
+            add_text_to_mcids(pdf, tree)
+            paragraph = next(e for e in walk(tree) if len(e.get("mcids", [])) > 1)
+            assert paragraph["mcids"] == [1, 0]
+            assert paragraph["mcid_page_numbers"] == [1, 2]
+            assert paragraph["text"][0].startswith("word000")
+            assert paragraph["text"][1].endswith("word059")
+        with pdfplumber.open(path, pages=[2]) as pdf:
+            assert mcids(pdf.structure_tree) == [0]
+
+    def test_marked_content_references(self):
+        path = os.path.join(HERE, "pdfs/chelsea_pdta.pdf")
+        with pdfplumber.open(path) as pdf:
+            # The first paragraph of page 10 starts on page 9
+            assert mcids(pdf.pages[9].structure_tree)[0] == 0
+            elements = list(walk(pdf.structure_tree))
+            split = next(e for e in elements if e.get("mcids") == [46, 0])
+            assert split["page_number"] == 9
+            assert split["mcid_page_numbers"] == [9, 10]
+
+    def test_element_without_its_own_page(self):
+        # Only the marked-content reference names the page
+        path = os.path.join(HERE, "pdfs/chelsea_pdta.pdf")
+        with pdfplumber.open(path) as pdf:
+            stree = PDFStructTree(pdf)
+            figure = next(
+                el
+                for el in stree.find_all("Figure")
+                if el.page_number is None and el.mcids
+            )
+            assert figure.mcid_page_numbers == [9]
+            assert [page for page, _ in figure.all_mcids()] == [9]
+            assert stree.element_bbox(figure)
+
+    def test_unparsed_pages(self):
+        path = os.path.join(HERE, "pdfs/hello_structure.pdf")
+        with pdfplumber.open(path, pages=[2]) as pdf:
+            assert mcids(pdf.structure_tree) == mcids(pdf.pages[0].structure_tree)
+
+    def test_shared_reference(self):
+        # One annotation is referred to by several "Link" elements
+        path = os.path.join(HERE, "pdfs/issue-1147-example.pdf")
+        with pdfplumber.open(path) as pdf:
+            tree = pdf.structure_tree
+            assert [len(e["children"]) for e in tree] == [24]
+            assert mcids(tree) == mcids(pdf.pages[0].structure_tree)
 
 
 class TestMany(unittest.TestCase):

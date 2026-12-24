@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Keep the page of marked content that continues onto another page in the structure tree. `Page.structure_tree` no longer drops it, `--structure-text` no longer fills it with text from the first page, and `pages=[...]` no longer raises `AssertionError` for elements on unparsed pages. Elements with content on more than one page have a new `mcid_page_numbers` field.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed

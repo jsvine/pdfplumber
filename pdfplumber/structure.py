@@ -111,6 +111,13 @@ class PDFStructElement(Findable):
     attributes: Dict[str, Any] = field(default_factory=dict)
     mcids: List[int] = field(default_factory=list)
     children: List["PDFStructElement"] = field(default_factory=list)
+    # One page number per item of `mcids`, set only if at least one of them
+    # is not on `page_number`
+    mcid_page_numbers: List[Optional[int]] = field(default_factory=list)
+
+    def _mcids_with_pages(self) -> Iterator[Tuple[Optional[int], int]]:
+        pages = self.mcid_page_numbers or [self.page_number] * len(self.mcids)
+        return zip(pages, self.mcids)
 
     def __iter__(self) -> Iterator["PDFStructElement"]:
         return iter(self.children)
@@ -120,13 +127,11 @@ class PDFStructElement(Findable):
         multiple pages in the tree) inside a structure element.
         """
         # Collect them depth-first to preserve ordering
-        for mcid in self.mcids:
-            yield self.page_number, mcid
+        yield from self._mcids_with_pages()
         d = deque(self.children)
         while d:
             el = d.popleft()
-            for mcid in el.mcids:
-                yield el.page_number, mcid
+            yield from el._mcids_with_pages()
             d.extendleft(reversed(el.children))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -270,9 +275,9 @@ class PDFStructTree(Findable):
         # Get page number if necessary
         page_number = None
         if self.page_dict is not None and "Pg" in obj:
-            page_objid = obj["Pg"].objid
-            assert page_objid in self.page_dict, "Object on unparsed page: %s" % obj
-            page_number = self.page_dict[page_objid]
+            # None if this page was not parsed: the element can still have
+            # content on other pages
+            page_number = self.page_dict.get(obj["Pg"].objid)
         obj_tag = ""
         if "S" in obj:
             obj_tag = decode_text(obj["S"].name)
@@ -283,6 +288,8 @@ class PDFStructTree(Findable):
             children = [children]
         elif isinstance(children, dict):  # a single object.. ugh...
             children = [obj["K"]]
+        if children:
+            children = [c for c in children if self._is_on_parsed_page(c, obj)]
         revision = obj.get("R")
         attributes = self._make_attributes(obj, revision)
         element_id = decode_text(resolve1(obj["ID"])) if "ID" in obj else None
@@ -348,6 +355,18 @@ class PDFStructTree(Findable):
                 return False
         return True
 
+    def _is_on_parsed_page(self, child: Any, parent: Dict[str, Any]) -> bool:
+        """Is this kid of a structure element on a parsed page?"""
+        item = resolve1(child)
+        # An integer MCID is on the page of its parent element. A
+        # marked-content reference can name a page of its own.
+        if isinstance(item, int):
+            return self.on_parsed_page(parent)
+        if isinstance(item, dict) and "MCID" in item:
+            return self.on_parsed_page(item if "Pg" in item else parent)
+        # Elements and object references are checked when they are resolved
+        return True
+
     def _parse_struct_tree(self) -> None:
         """Populate the structure tree starting from the root, skipping
         unparsed pages and empty elements."""
@@ -377,9 +396,9 @@ class PDFStructTree(Findable):
             for child in children:
                 obj = resolve1(child)
                 if isinstance(obj, dict):
-                    if not self.on_parsed_page(obj):
-                        continue
                     if "Obj" in obj:
+                        if not self.on_parsed_page(obj):
+                            continue
                         child = obj["Obj"]
                     elif "MCID" in obj:
                         continue
@@ -396,13 +415,17 @@ class PDFStructTree(Findable):
                     next_elements.append(ref)
                     continue
                 elif isinstance(obj, dict):
-                    if not self.on_parsed_page(obj):
-                        continue
                     if "MCID" in obj:
-                        next_elements.append(obj["MCID"])
+                        # Keep the reference, it can name a page
+                        next_elements.append(ref)
                         continue
                     elif "Obj" in obj:
+                        if not self.on_parsed_page(obj):
+                            continue
                         ref = obj["Obj"]
+                # Gone if another parent referred to it and it was empty
+                if repr(ref) not in s:
+                    continue
                 element, children = s[repr(ref)]
                 children = prune(children)
                 # See assertions below
@@ -440,17 +463,23 @@ class PDFStructTree(Findable):
             ref = d.popleft()
             element, children = seen[repr(ref)]
             assert element is not None, "Unparsed element"
+            mcid_pages: List[Optional[int]] = []
             for child in children:
                 obj = resolve1(child)
                 if isinstance(obj, int):
                     element.mcids.append(obj)
+                    mcid_pages.append(element.page_number)
                 elif isinstance(obj, dict):
-                    # Skip out-of-page MCIDS and OBJRs
-                    if not self.on_parsed_page(obj):
-                        continue
                     if "MCID" in obj:
                         element.mcids.append(obj["MCID"])
+                        if self.page_dict is not None and "Pg" in obj:
+                            mcid_pages.append(self.page_dict[obj["Pg"].objid])
+                        else:
+                            mcid_pages.append(element.page_number)
                     elif "Obj" in obj:
+                        # Skip out-of-page OBJRs
+                        if not self.on_parsed_page(obj):
+                            continue
                         child = obj["Obj"]
                 # NOTE: if, not elif, in case of OBJR above
                 if isinstance(child, PDFObjRef):
@@ -458,6 +487,8 @@ class PDFStructTree(Findable):
                     if child_element is not None:
                         element.children.append(child_element)
                         d.append(child)
+            if any(page != element.page_number for page in mcid_pages):
+                element.mcid_page_numbers = mcid_pages
         self.children = [seen[repr(ref)][0] for ref in parsed_root]
 
     def __iter__(self) -> Iterator[PDFStructElement]:
