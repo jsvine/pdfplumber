@@ -21,6 +21,20 @@ def decode_text(s: Union[bytes, str]) -> str:
         return str(s)
 
 
+def decode_non_utf8(s: bytes) -> str:
+    """
+    Decodes a text string that is not valid UTF-8: UTF-16 if it starts with a
+    byte order mark, otherwise PDFDocEncoding.
+    """
+    if not s.startswith((b"\xfe\xff", b"\xff\xfe")):
+        try:
+            s.decode("utf-8", "surrogatepass")
+        except UnicodeDecodeError:
+            return decode_text(s)
+        # Damaged UTF-8 (surrogate code points): treated as before
+    return s.decode("utf-16")
+
+
 def resolve_and_decode(obj: Any) -> Any:
     """Recursively resolve the metadata values."""
     if hasattr(obj, "resolve"):

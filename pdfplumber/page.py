@@ -37,6 +37,7 @@ from .structure import PDFStructTree, StructTreeMissing
 from .table import T_table_settings, Table, TableFinder, TableSettings
 from .utils import decode_text, resolve_all, resolve_and_decode
 from .utils.exceptions import MalformedPDFException, PdfminerException
+from .utils.pdfinternals import decode_non_utf8
 from .utils.text import TextMap
 
 lt_pat = re.compile(r"^LT")
@@ -298,7 +299,7 @@ class Page(Container):
                         extras[k] = v.decode("utf-8")
                     except UnicodeDecodeError:
                         try:
-                            extras[k] = v.decode("utf-16")
+                            extras[k] = decode_non_utf8(v)
                         except UnicodeDecodeError:
                             if self.pdf.raise_unicode_errors:
                                 raise
