@@ -232,6 +232,20 @@ class Test(unittest.TestCase):
             annots = pdf.annots
             annots[0]["contents"] == "日本語"
 
+    def test_annotations_pdfdocencoding(self):
+        """
+        Text strings without a UTF-16 byte order mark are PDFDocEncoding
+        """
+        # Written by pypdf, which does not use UTF-16 for this text
+        path = os.path.join(HERE, "pdfs/annotations-pdfdocencoding.pdf")
+        with pdfplumber.open(path) as pdf:
+            assert [a["contents"] for a in pdf.annots[:3]] == [
+                "José Müller",
+                "café",
+                "Prüfen: Größe – “ok”",
+            ]
+            assert pdf.hyperlinks[0]["uri"] == "https://example.com/a"
+
     def test_issue_598(self):
         """
         Ligatures should be translated by default.

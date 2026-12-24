@@ -13,6 +13,7 @@ from pdfminer.psparser import PSLiteral
 
 import pdfplumber
 from pdfplumber import utils
+from pdfplumber.utils.pdfinternals import decode_non_utf8
 
 logging.disable(logging.ERROR)
 
@@ -63,6 +64,15 @@ class Test(unittest.TestCase):
     def test_decode_psl_list(self):
         a = [PSLiteral("test"), "test_2"]
         assert utils.decode_psl_list(a) == ["test", "test_2"]
+
+    def test_decode_non_utf8(self):
+        assert decode_non_utf8(b"caf\xe9") == "café"
+        assert decode_non_utf8("日本".encode("utf-16")) == "日本"
+        assert decode_non_utf8(b"\xfe\xff\x00A") == "A"
+        # Damaged UTF-16, and UTF-8 with a surrogate code point
+        for damaged in [b"\xfe\xff\x00", b"\xed\xa0\x80"]:
+            with pytest.raises(UnicodeDecodeError):
+                decode_non_utf8(damaged)
 
     def test_x_tolerance_ratio(self):
         pdf = pdfplumber.open(os.path.join(HERE, "pdfs/issue-987-test.pdf"))

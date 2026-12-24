@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Decode annotation text and URIs as PDFDocEncoding when they are not UTF-8 and have no UTF-16 byte order mark. `pypdf` writes comments such as "café" this way. `.annots` returned unrelated characters for them, or raised `UnicodeDecodeError`.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
