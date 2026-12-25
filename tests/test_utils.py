@@ -320,6 +320,33 @@ class Test(unittest.TestCase):
         assert target_text in words_to_text(using_flow)
         assert target_text not in words_to_text(not_using_flow)
 
+    def test_utils_extract_text_use_text_flow(self):
+        path = os.path.join(HERE, "pdfs/federal-register-2020-17221.pdf")
+        target_text = (
+            "The FAA proposes to\n"
+            "supersede Airworthiness Directive (AD)\n"
+            "2018–23–51, which applies to all The\n"
+            "Boeing Company Model 737–8 and 737–\n"
+            "9 (737 MAX) airplanes. Since AD 2018–\n"
+        )
+        with pdfplumber.open(path) as pdf:
+            p0 = pdf.pages[0]
+            using_flow = utils.extract_text(p0.chars, use_text_flow=True)
+            not_using_flow = utils.extract_text(p0.chars)
+            page_using_flow = p0.extract_text(use_text_flow=True)
+
+        assert target_text in using_flow
+        assert target_text not in not_using_flow
+        assert using_flow == page_using_flow
+
+        path_982 = os.path.join(HERE, "pdfs/issue-982-example.pdf")
+        with pdfplumber.open(path_982) as pdf:
+            page = pdf.pages[0]
+            util_text = utils.extract_text(page.chars, use_text_flow=True)
+            page_text = page.extract_text(use_text_flow=True)
+
+        assert util_text == page_text
+
     def test_text_flow_overlapping(self):
         path = os.path.join(HERE, "pdfs/issue-912.pdf")
 

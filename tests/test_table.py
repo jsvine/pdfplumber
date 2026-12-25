@@ -169,6 +169,31 @@ class Test(unittest.TestCase):
             )
             assert table[3][0] == "   FY2013   \n   FY2014   "
 
+    def test_text_use_text_flow(self):
+        path = os.path.join(HERE, "pdfs/federal-register-2020-17221.pdf")
+        target_text = (
+            "The FAA proposes to\n"
+            "supersede Airworthiness Directive (AD)\n"
+            "2018–23–51, which applies to all The\n"
+            "Boeing Company Model 737–8 and 737–\n"
+            "9 (737 MAX) airplanes. Since AD 2018–\n"
+        )
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            base_settings = {
+                "vertical_strategy": "explicit",
+                "horizontal_strategy": "explicit",
+                "explicit_vertical_lines": [0, page.width],
+                "explicit_horizontal_lines": [0, 350, 500],
+            }
+            using_flow = page.extract_table(
+                {**base_settings, "text_use_text_flow": True}
+            )
+            not_using_flow = page.extract_table(base_settings)
+
+        assert target_text in using_flow[1][0]
+        assert target_text not in not_using_flow[1][0]
+
     def test_text_without_words(self):
         assert table.words_to_edges_h([]) == []
         assert table.words_to_edges_v([]) == []
