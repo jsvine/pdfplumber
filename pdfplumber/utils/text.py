@@ -754,6 +754,7 @@ def extract_text(
             words,
             line_cluster_key,
             y_tolerance if line_dir_render in ("ttb", "btt") else x_tolerance,
+            preserve_order=extractor.use_text_flow,
         )
 
         return TextMap(
