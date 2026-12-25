@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 
+import io
+import json
 import os
 import re
 import unittest
 from collections import deque
+from typing import List
 
 from pdfminer.pdftypes import resolve1
 
@@ -1073,3 +1076,98 @@ class TestMany(unittest.TestCase):
             assert pdf.pages[0].structure_tree == HELLO1P
         with pdfplumber.open(path, pages=[1]) as pdf:
             assert pdf.structure_tree == HELLO1
+
+    def test_classmap_indirect_refs_and_arrays(self):
+        # ISO 32000-1 Table 322: a ClassMap entry may be an attribute object
+        # or an array of attribute objects, either direct or indirect.
+        content = (
+            b"/P <</MCID 0>> BDC BT /F1 12 Tf 10 700 Td (A) Tj ET EMC\n"
+            b"/P <</MCID 1>> BDC BT /F1 12 Tf 10 680 Td (B) Tj ET EMC\n"
+            b"/P <</MCID 2>> BDC BT /F1 12 Tf 10 660 Td (C) Tj ET EMC\n"
+        )
+        objects: List[bytes] = [
+            # 1: Catalog
+            b"<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 6 0 R >>",
+            # 2: Pages
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            # 3: Page
+            (
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 800]"
+                b" /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >>"
+                b" /StructParents 0 >>"
+            ),
+            # 4: Content stream
+            (
+                f"<< /Length {len(content)} >>\nstream\n".encode("ascii")
+                + content
+                + b"\nendstream"
+            ),
+            # 5: Font
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            # 6: StructTreeRoot
+            (
+                b"<< /Type /StructTreeRoot /K [7 0 R 8 0 R 9 0 R]"
+                b" /ParentTree << /Nums [0 [7 0 R 8 0 R 9 0 R]] >>"
+                b" /ClassMap << /IndirectClass 10 0 R"
+                b" /DirectArray [<< /O /Layout /TextAlign /Left >>"
+                b" << /O /Table /ColSpan 2 >>]"
+                b" /IndirectArray 13 0 R >> >>"
+            ),
+            # 7: StructElem using indirect ClassMap entry
+            b"<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /C /IndirectClass /K 0 >>",
+            # 8: StructElem using direct array ClassMap entry
+            b"<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /C /DirectArray /K 1 >>",
+            # 9: StructElem using indirect array ClassMap entry + /A override
+            (
+                b"<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R"
+                b" /C /IndirectArray /A << /O /Table /ColSpan 3 >> /K 2 >>"
+            ),
+            # 10: Indirect attribute dict with indirect values
+            b"<< /O /Layout /TextAlign 11 0 R /BBox 12 0 R >>",
+            # 11: Indirect PSLiteral attribute value
+            b"/Center",
+            # 12: Indirect array attribute value
+            b"[10 20 110 40]",
+            # 13: Indirect array of indirect attribute dicts
+            b"[14 0 R 15 0 R]",
+            # 14: First attribute dict in indirect array
+            b"<< /O /Layout /TextAlign /Justify >>",
+            # 15: Second attribute dict in indirect array
+            b"<< /O /Table /ColSpan 2 /RowSpan 4 >>",
+        ]
+
+        buf = io.BytesIO()
+        buf.write(b"%PDF-1.7\n")
+        offsets: List[int] = []
+        for idx, body in enumerate(objects, 1):
+            offsets.append(buf.tell())
+            buf.write(f"{idx} 0 obj\n".encode("ascii") + body + b"\nendobj\n")
+        xref = buf.tell()
+        buf.write(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+        buf.write(b"0000000000 65535 f \n")
+        for offset in offsets:
+            buf.write(f"{offset:010d} 00000 n \n".encode("ascii"))
+        buf.write(
+            (
+                f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+                f"startxref\n{xref}\n%%EOF\n"
+            ).encode("ascii")
+        )
+        buf.seek(0)
+
+        expected_attrs = [
+            {"O": "Layout", "TextAlign": "Center", "BBox": [10, 20, 110, 40]},
+            {"O": "Table", "TextAlign": "Left", "ColSpan": 2},
+            {"O": "Table", "TextAlign": "Justify", "ColSpan": 3, "RowSpan": 4},
+        ]
+
+        with pdfplumber.open(buf) as pdf:
+            doc_tree = pdf.structure_tree
+            page_tree = pdf.pages[0].structure_tree
+            assert [el["attributes"] for el in doc_tree] == expected_attrs
+            assert [el["attributes"] for el in page_tree] == expected_attrs
+            json.dumps(doc_tree)
+
+            stree = PDFStructTree(pdf)
+            first = next(iter(stree))
+            assert stree.element_bbox(first) == (10, 760, 110, 780)

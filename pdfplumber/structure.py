@@ -249,18 +249,26 @@ class PDFStructTree(Findable):
         # single set (again, the spec doesn't really explain this but
         # does say that attributes in /A supersede those in /C)
         attr = {}
-        for obj in attr_objs:
-            if isinstance(obj, PSLiteral):
-                key = decode_text(obj.name)
+        for attr_obj in attr_objs:
+            if isinstance(attr_obj, PSLiteral):
+                key = decode_text(attr_obj.name)
                 if key not in self.class_map:
                     logger.warning("Unknown attribute class %s", key)
                     continue
-                obj = self.class_map[key]
-            for k, v in obj.items():
-                if isinstance(v, PSLiteral):
-                    attr[k] = decode_text(v.name)
+                class_attr = resolve1(self.class_map[key])
+                if isinstance(class_attr, list):
+                    items = [resolve1(item) for item in class_attr]
                 else:
-                    attr[k] = obj[k]
+                    items = [class_attr]
+            else:
+                items = [attr_obj]
+            for item in items:
+                for k, v in item.items():
+                    v = resolve1(v)
+                    if isinstance(v, PSLiteral):
+                        attr[k] = decode_text(v.name)
+                    else:
+                        attr[k] = v
         return attr
 
     def _make_element(self, obj: Any) -> Tuple[Optional[PDFStructElement], List[Any]]:

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Resolve indirect object references and attribute-object arrays in structure tree `/ClassMap` entries (and indirect attribute values) instead of raising `AttributeError`.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
