@@ -8,7 +8,7 @@ from .._typing import T_num, T_obj
 
 def cluster_list(xs: List[T_num], tolerance: T_num = 0) -> List[List[T_num]]:
     if tolerance == 0:
-        return [[x] for x in sorted(xs)]
+        return [list(group) for _, group in itertools.groupby(sorted(xs))]
     if len(xs) < 2:
         return [[x] for x in sorted(xs)]
     groups = []

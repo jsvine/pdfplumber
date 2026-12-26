@@ -39,6 +39,13 @@ class Test(unittest.TestCase):
         a = [1, 2, 5, 6]
         assert utils.cluster_list(a, tolerance=1) == [[1, 2], [5, 6]]
 
+    def test_zero_tolerance_groups_only_identical_coordinates(self):
+        assert utils.cluster_list([2, 1, 1.1, 1, 2], tolerance=0) == [
+            [1, 1],
+            [1.1],
+            [2, 2],
+        ]
+
     def test_cluster_objects(self):
         a = ["a", "ab", "abc", "b"]
         assert utils.cluster_objects(a, len, 0) == [["a", "b"], ["ab"], ["abc"]]
