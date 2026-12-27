@@ -375,6 +375,8 @@ Note: The methods above are built on Pillow's [`ImageDraw` methods](http://pillo
 |`.extract_table(table_settings={})`|Returns the text extracted from the *largest* table on the page (see `.find_table(...)` above), represented as a list of lists, with the structure `row -> cell`.|
 |`.debug_tablefinder(table_settings={})`|Returns an instance of the `TableFinder` class, with access to the `.edges`, `.intersections`, `.cells`, and `.tables` properties.|
 
+If no tables are found on a page, `.find_table()` and `.extract_table()` return `None`, while `.find_tables()` and `.extract_tables()` return an empty list (`[]`).
+
 For example:
 
 ```python
@@ -577,6 +579,7 @@ Many thanks to the following users who've contributed ideas, features, and fixes
 - [Sebastian Cao](https://github.com/cycsmail)
 - [Kaspar Naraghi](https://github.com/kaninaba94)
 - [Siddharth Gaur](https://github.com/siddharthgaur1)
+- [@Yaiphaba189](https://github.com/Yaiphaba189)
 
 ## Contributing
 
