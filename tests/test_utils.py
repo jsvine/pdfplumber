@@ -60,6 +60,16 @@ class Test(unittest.TestCase):
         a_res = utils.resolve_all(a)
         assert a_res[0]["info"]["Producer"] == self.pdf.doc.info[0]["Producer"]
 
+    def test_resolve_and_decode_shared_metadata(self):
+        name = "A\u00a0B"
+        raw = b"\xfe\xff" + name.encode("utf-16-be")
+        shared = {"Author": raw}
+
+        decoded = utils.resolve_and_decode([shared, shared])
+
+        assert decoded == [{"Author": name}, {"Author": name}]
+        assert shared["Author"] == raw
+
     def test_decode_psl_list(self):
         a = [PSLiteral("test"), "test_2"]
         assert utils.decode_psl_list(a) == ["test", "test_2"]
