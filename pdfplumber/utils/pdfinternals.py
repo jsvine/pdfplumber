@@ -32,9 +32,7 @@ def resolve_and_decode(obj: Any) -> Any:
     elif isinstance(obj, (str, bytes)):
         return decode_text(obj)
     elif isinstance(obj, dict):
-        for k, v in obj.items():
-            obj[k] = resolve_and_decode(v)
-        return obj
+        return {k: resolve_and_decode(v) for k, v in obj.items()}
 
     return obj
 
