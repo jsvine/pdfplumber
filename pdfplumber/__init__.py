@@ -4,7 +4,6 @@ __all__ = [
     "pdfminer",
     "open",
     "repair",
-    "set_debug",
 ]
 
 import pdfminer
