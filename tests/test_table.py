@@ -1,7 +1,9 @@
 #!/usr/bin/env python
+import ast
 import logging
 import os
 import unittest
+from pathlib import Path
 
 import pytest
 
@@ -22,6 +24,16 @@ class Test(unittest.TestCase):
     @classmethod
     def teardown_class(self):
         self.pdf.close()
+
+    def test_readme_table_settings(self):
+        readme = (Path(HERE).parent / "README.md").read_text(encoding="utf-8")
+        section = readme.split("### Table-extraction settings", 1)[1]
+        example = section.split("```python", 1)[1].split("```", 1)[0]
+        settings = ast.literal_eval(example.strip())
+        with pdfplumber.open(Path(HERE) / "pdfs/issue-336-example.pdf") as pdf:
+            page = pdf.pages[0]
+            tables = page.extract_tables(settings)
+            assert tables and tables == page.extract_tables()
 
     def test_orientation_errors(self):
         with pytest.raises(ValueError):

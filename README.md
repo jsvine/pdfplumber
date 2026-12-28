@@ -411,7 +411,7 @@ By default, `extract_tables` uses the page's vertical and horizontal lines (or r
     "text_tolerance": 3,
     "text_x_tolerance": 3,
     "text_y_tolerance": 3,
-    "text_*": …, # See below
+    # See below for additional settings with the text_ prefix.
 }
 ```
 
@@ -577,6 +577,7 @@ Many thanks to the following users who've contributed ideas, features, and fixes
 - [Sebastian Cao](https://github.com/cycsmail)
 - [Kaspar Naraghi](https://github.com/kaninaba94)
 - [Siddharth Gaur](https://github.com/siddharthgaur1)
+- [@Lushiyao5](https://github.com/Lushiyao5)
 
 ## Contributing
 
