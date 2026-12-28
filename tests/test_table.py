@@ -114,6 +114,13 @@ class Test(unittest.TestCase):
         )
         assert tf.tables[0].extract()
 
+    def test_text_settings_preserve_input(self):
+        options = {"tolerance": 5, "x_tolerance": 2}
+        settings = table.TableSettings(text_settings=options)
+
+        assert options == {"tolerance": 5, "x_tolerance": 2}
+        assert settings.text_settings == {"x_tolerance": 2, "y_tolerance": 5}
+
     def test_text_tolerance(self):
         path = os.path.join(HERE, "pdfs/senate-expenditures.pdf")
         with pdfplumber.open(path) as pdf:
