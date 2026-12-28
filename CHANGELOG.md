@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Make the table settings example valid Python and clarify that `text_*` is a placeholder ([#1232](https://github.com/jsvine/pdfplumber/issues/1232)).
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
