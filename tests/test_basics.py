@@ -12,6 +12,13 @@ logging.disable(logging.ERROR)
 HERE = os.path.abspath(os.path.dirname(__file__))
 
 
+def test_star_import():
+    namespace = {}
+    exec("from pdfplumber import *", namespace)
+    for name in pdfplumber.__all__:
+        assert namespace[name] is getattr(pdfplumber, name)
+
+
 class Test(unittest.TestCase):
     @classmethod
     def setup_class(self):
