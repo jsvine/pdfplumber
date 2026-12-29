@@ -175,13 +175,14 @@ def resize_object(obj: T_obj, key: str, value: T_num) -> T_obj:
         new_items.append(("width", value - obj["x0"]))
     elif key == "top":
         assert value <= obj["bottom"]
-        new_items.append(("doctop", obj["doctop"] + diff))
-        new_items.append(("height", obj["height"] - diff))
+        if "doctop" in obj:
+            new_items.append(("doctop", obj["doctop"] + diff))
+        new_items.append(("height", obj["bottom"] - value))
         if "y1" in obj:
             new_items.append(("y1", obj["y1"] - diff))
     elif key == "bottom":
         assert value >= obj["top"]
-        new_items.append(("height", obj["height"] + diff))
+        new_items.append(("height", value - obj["top"]))
         if "y0" in obj:
             new_items.append(("y0", obj["y0"] - diff))
     return obj.__class__(tuple(obj.items()) + tuple(new_items))

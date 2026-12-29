@@ -566,6 +566,12 @@ class Test(unittest.TestCase):
         merged = utils.merge_bboxes(iter(bboxes))
         assert merged == (0, 5, 20, 30)
 
+    def test_resize_bbox_rect(self):
+        rect = utils.bbox_to_rect((5, 20, 10, 30))
+        for key, value in [("top", 15), ("bottom", 35)]:
+            resized = utils.resize_object(rect, key, value)
+            assert resized == {**rect, key: value, "height": 15}
+
     def test_resize_object(self):
         obj = {
             "x0": 5,
