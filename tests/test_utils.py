@@ -470,6 +470,34 @@ class Test(unittest.TestCase):
         results = page.search(r"10 Tuesday", layout=True)
         assert len(results) == 0
 
+    def test_extract_text_lines_unicode_whitespace(self):
+        chars = [
+            dict(
+                text=c,
+                x0=i,
+                x1=i + 1,
+                top=0,
+                bottom=5,
+                doctop=0,
+                height=5,
+                width=1,
+                upright=True,
+            )
+            for i, c in enumerate("\tA\u00a0")
+        ]
+        textmap = utils.chars_to_textmap(
+            chars,
+            keep_blank_chars=True,
+            layout=True,
+            layout_width_chars=6,
+            layout_height_chars=2,
+        )
+        line = textmap.extract_text_lines(strip=True)[0]
+        assert line["text"] == "A"
+        assert line["chars"] == [chars[1]]
+        assert (line["x0"], line["x1"]) == (1, 2)
+        assert textmap.extract_text_lines(strip=False)[0]["text"] == "\tA\u00a0   "
+
     def test_extract_text_lines(self):
         page = self.pdf_scotus.pages[0]
         results = page.extract_text_lines()
