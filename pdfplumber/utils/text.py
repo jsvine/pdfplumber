@@ -701,25 +701,27 @@ class WordExtractor:
     ) -> Generator[Tuple[T_obj, T_obj_list], None, None]:
         attrs_key = itemgetter("upright", *self.extra_attrs)
 
-        def grouping_key(char: T_obj) -> Tuple[Any, Optional[T_dir]]:
+        for keyvals, char_group in itertools.groupby(chars, attrs_key):
             # With autodetect_direction, rotated text that runs one way is
-            # kept apart from rotated text that runs the other way.
-            return (attrs_key(char), self.detect_char_dir(char))
+            # kept apart from rotated text that runs the other way. Bucketing
+            # (rather than grouping consecutive chars) keeps a word whole when
+            # the PDF switches to another word partway through it.
+            dir_groups: Dict[Optional[T_dir], T_obj_list] = {}
+            for char in char_group:
+                dir_groups.setdefault(self.detect_char_dir(char), []).append(char)
 
-        grouped_chars = itertools.groupby(chars, grouping_key)
-
-        for (keyvals, detected_dir), char_group in grouped_chars:
-            line_groups = (
-                [(char_group, self.char_dir)]
-                if self.use_text_flow
-                else self.iter_chars_to_lines(char_group, detected_dir)
-            )
-            for line_chars, direction in line_groups:
-                for word_chars in self.iter_chars_to_words(line_chars, direction):
-                    yield (
-                        self.merge_chars(word_chars, detected_dir),
-                        word_chars,
-                    )
+            for detected_dir, dir_chars in dir_groups.items():
+                line_groups = (
+                    [(dir_chars, self.char_dir)]
+                    if self.use_text_flow
+                    else self.iter_chars_to_lines(dir_chars, detected_dir)
+                )
+                for line_chars, direction in line_groups:
+                    for word_chars in self.iter_chars_to_words(line_chars, direction):
+                        yield (
+                            self.merge_chars(word_chars, detected_dir),
+                            word_chars,
+                        )
 
     def extract_wordmap(self, chars: T_obj_iter) -> WordMap:
         return WordMap(list(self.iter_extract_tuples(chars)))

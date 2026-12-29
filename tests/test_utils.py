@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import itertools
 import logging
 import os
 import re
@@ -216,6 +217,20 @@ class Test(unittest.TestCase):
             assert page.extract_text(
                 use_text_flow=True, autodetect_direction=True
             ) == page.extract_text(use_text_flow=True)
+
+    def test_autodetect_direction_interleaved(self):
+        # The PDF may draw part of one rotated label, switch to the other,
+        # then finish both. Input order must not split either word.
+        path = os.path.join(HERE, "pdfs/issue-1445.pdf")
+        with pdfplumber.open(path) as pdf:
+            rotated = [c for c in pdf.pages[0].chars if not c["upright"]]
+        up = [c for c in rotated if c["matrix"][1] > 0]
+        down = [c for c in rotated if c["matrix"][1] < 0]
+        chunks = [up[:2], up[2:], down[:2], down[2:]]
+        for order in itertools.permutations(chunks):
+            chars = list(itertools.chain(*order))
+            words = utils.extract_words(chars, autodetect_direction=True)
+            assert sorted(w["text"] for w in words) == ["CCW90", "CW90"]
 
     def test_autodetect_direction_matches_explicit(self):
         # On each page of issue-848.pdf, autodetection gives the same text as
