@@ -221,7 +221,7 @@ class TextMap:
         character objects from the returned text-line dicts.
         """
         if strip:
-            pat = r" *([^\n]+?) *(\n|$)"
+            pat = r"[^\S\n]*([^\n]+?)[^\S\n]*(\n|$)"
         else:
             pat = r"([^\n]+)"
 
