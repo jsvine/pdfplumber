@@ -165,8 +165,10 @@ class PageImage:
         **kwargs: Any,
     ) -> None:
         if quantize:
+            # JPEG cannot store a palette, so expand the quantized colors to RGB.
+            mode = "RGB" if format and format.upper() == "JPEG" else "P"
             out = self.annotated.quantize(colors, method=PIL.Image.FASTOCTREE).convert(
-                "P"
+                mode
             )
         else:
             out = self.annotated

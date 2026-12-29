@@ -110,6 +110,14 @@ class Test(unittest.TestCase):
         self.im.save(b, "PNG", quantize=False)
         assert len(b.getvalue()) > len(self.im._repr_png_())
 
+    def test_save_jpeg(self):
+        b = io.BytesIO()
+        self.im.save(b, format="JPEG")
+        with PIL.Image.open(b) as image:
+            image.load()
+            assert image.format == "JPEG"
+            assert image.size == self.im.annotated.size
+
     def test_antialias(self):
         aa = self.pdf.pages[0].to_image(antialias=True)
         assert len(aa._repr_png_()) > len(self.im._repr_png_())
