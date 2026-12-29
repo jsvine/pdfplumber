@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+- Add `autodetect_direction` option to `extract_text`, `extract_words` and related methods. When `True`, each run of rotated (vertical) text is read in the direction its characters advance, taken from their text matrix, so a page that mixes clockwise and counter-clockwise text no longer comes out with one of them reversed. ([#1445](https://github.com/jsvine/pdfplumber/issues/1445), [#1109](https://github.com/jsvine/pdfplumber/issues/1109))
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
