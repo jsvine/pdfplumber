@@ -720,6 +720,12 @@ def chars_to_textmap(chars: T_obj_list, **kwargs: Any) -> TextMap:
     return textmap
 
 
+def is_vertical(char: T_obj) -> bool:
+    # Mirrored horizontal text isn't upright either, so check the matrix, too
+    a, b = char.get("matrix", (1, 0))[:2]
+    return not char["upright"] and abs(b) > abs(a)
+
+
 def extract_text(
     chars: T_obj_list,
     line_dir_render: Optional[T_dir] = None,
@@ -745,7 +751,13 @@ def extract_text(
         line_dir_render = line_dir_render or extractor.line_dir
         char_dir_render = char_dir_render or extractor.char_dir
 
-        line_cluster_key = get_line_cluster_key(extractor.line_dir)
+        # Lines of vertical text sit side by side, not one below the other
+        line_dir = (
+            extractor.line_dir_rotated
+            if all(map(is_vertical, chars))
+            else extractor.line_dir
+        )
+        line_cluster_key = get_line_cluster_key(line_dir)
 
         x_tolerance = kwargs.get("x_tolerance", DEFAULT_X_TOLERANCE)
         y_tolerance = kwargs.get("y_tolerance", DEFAULT_Y_TOLERANCE)
@@ -753,7 +765,7 @@ def extract_text(
         lines = cluster_objects(
             words,
             line_cluster_key,
-            y_tolerance if line_dir_render in ("ttb", "btt") else x_tolerance,
+            y_tolerance if line_dir in ("ttb", "btt") else x_tolerance,
         )
 
         return TextMap(
