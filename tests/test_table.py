@@ -169,6 +169,20 @@ class Test(unittest.TestCase):
             )
             assert table[3][0] == "   FY2013   \n   FY2014   "
 
+    def test_rotated_multiline_cells(self):
+        # The second PDF is the first one, turned clockwise by 90 degrees
+        path = os.path.join(HERE, "pdfs/nics-background-checks-2015-11.pdf")
+        with pdfplumber.open(path) as pdf:
+            upright = pdf.pages[0].extract_table()
+
+        path = os.path.join(HERE, "pdfs/nics-background-checks-2015-11-rotated.pdf")
+        with pdfplumber.open(path) as pdf:
+            rotated = pdf.pages[0].extract_table({"text_line_dir_rotated": "rtl"})
+
+        assert upright[-6][0] == "Tennessee\nTexas\nUtah\nVermont\nVirgin Islands"
+        assert rotated[0][5] == upright[-6][0]
+        assert rotated[24][5] == upright[-6][24]
+
     def test_text_without_words(self):
         assert table.words_to_edges_h([]) == []
         assert table.words_to_edges_v([]) == []
