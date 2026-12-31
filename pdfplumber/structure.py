@@ -503,7 +503,7 @@ class PDFStructTree(Findable):
                         self.pages[page_number].objects.values()
                     )
                 for c in objects:
-                    if c["mcid"] == mcid:
+                    if c.get("mcid") == mcid:
                         mcid_objs.append(c)
             if not mcid_objs:
                 raise IndexError("No objects found")  # pragma: nocover
