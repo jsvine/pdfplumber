@@ -6,7 +6,7 @@ from types import TracebackType
 from typing import Any, Dict, Generator, List, Literal, Optional, Tuple, Type, Union
 
 from pdfminer.layout import LAParams
-from pdfminer.pdfdocument import PDFDocument
+from pdfminer.pdfdocument import PDFDocument, PDFNoOutlines
 from pdfminer.pdfinterp import PDFResourceManager
 from pdfminer.pdfpage import PDFPage
 from pdfminer.pdfparser import PDFParser
@@ -179,6 +179,14 @@ class PDF(Container):
                 all_objects[kind] = all_objects.get(kind, []) + p.objects[kind]
         self._objects: Dict[str, T_obj_list] = all_objects
         return self._objects
+
+    @property
+    def table_of_contents(self) -> List[Tuple[int, str, Any, Any, Any]]:
+        """Return the document's outline entries, or an empty list if none."""
+        try:
+            return list(self.doc.get_outlines())
+        except PDFNoOutlines:
+            return []
 
     @property
     def annots(self) -> List[Dict[str, Any]]:
