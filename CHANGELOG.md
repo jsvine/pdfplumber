@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Allow the CLI to read a PDF piped to standard input when `-` is passed as the filename.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed

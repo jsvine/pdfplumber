@@ -5,7 +5,7 @@ import os
 import sys
 import unittest
 from io import StringIO
-from subprocess import PIPE, Popen
+from subprocess import PIPE, Popen, check_output
 
 import pytest
 
@@ -195,6 +195,13 @@ class Test(unittest.TestCase):
     def test_cli_help(self):
         res = run([sys.executable, "-m", "pdfplumber.cli"])
         assert b"usage:" in res
+
+    def test_cli_piped_stdin(self):
+        path = os.path.join(HERE, "pdfs/hello_structure.pdf")
+        cmd = [sys.executable, "-m", "pdfplumber.cli", "--format", "json"]
+        expected = check_output([*cmd, path])
+        with open(path, "rb") as src:
+            assert check_output([*cmd, "-"], input=src.read()) == expected
 
     def test_cli_structure(self):
         res = run([sys.executable, "-m", "pdfplumber.cli", self.path, "--structure"])
