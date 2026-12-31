@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+- Add `PDF.table_of_contents` and `Page.table_of_contents` properties to access a document's outline entries, or an empty list when it has none. ([#1034](https://github.com/jsvine/pdfplumber/issues/1034))
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed

@@ -270,6 +270,11 @@ class Page(Container):
         return self._layout
 
     @property
+    def table_of_contents(self) -> List[Tuple[int, str, Any, Any, Any]]:
+        """Return the table of contents for the page's document."""
+        return self.pdf.table_of_contents
+
+    @property
     def annots(self) -> T_obj_list:
         def rotate_point(pt: Tuple[float, float], r: int) -> Tuple[float, float]:
             turns = r // 90

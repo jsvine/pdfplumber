@@ -294,6 +294,22 @@ class Test(unittest.TestCase):
             # Should not error:
             assert page.extract_text()
 
+    def test_issue_1034(self):
+        """
+        Expose the PDF outline as the table_of_contents property.
+        """
+        path = os.path.join(HERE, "pdfs/issue-598-example.pdf")
+        with pdfplumber.open(path) as pdf:
+            toc = pdf.table_of_contents
+            assert toc[0][0] == 1
+            assert toc[0][1].strip() == "What is Earth Science?"
+            assert pdf.pages[0].table_of_contents == toc
+
+        no_outline_path = os.path.join(HERE, "pdfs/issue-140-example.pdf")
+        with pdfplumber.open(no_outline_path) as pdf:
+            assert pdf.table_of_contents == []
+            assert pdf.pages[0].table_of_contents == []
+
     def test_issue_1181(self):
         """
         Correctly re-calculate coordinates when MediaBox does not start at (0,0)
