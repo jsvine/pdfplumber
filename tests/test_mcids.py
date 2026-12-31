@@ -3,6 +3,8 @@
 import os
 import unittest
 
+from pdfminer.pdftypes import PDFStream
+
 import pdfplumber
 
 HERE = os.path.abspath(os.path.dirname(__file__))
@@ -10,6 +12,27 @@ HERE = os.path.abspath(os.path.dirname(__file__))
 
 class TestMCIDs(unittest.TestCase):
     """Test MCID extraction."""
+
+    def test_empty_path_does_not_retag_previous_object(self):
+        path = os.path.join(HERE, "pdfs/mcid_example.pdf")
+        with pdfplumber.open(path) as pdf:
+            page = pdf.pages[0]
+            # The two moves in the second group produce no line of their own.
+            stream = PDFStream(
+                {},
+                b"""
+                /Figure << /MCID 7 >> BDC 0 0 m 5 5 l S EMC
+                /Span << /MCID 8 >> BDC 1 1 m 2 2 m S EMC
+                /Figure << /MCID 9 >> BDC 0 1 m 5 1 l 0 2 m 5 2 l S EMC
+                """,
+            )
+            stream.set_objid(1, 0)
+            page.page_obj.contents = [stream]
+            assert [(line["tag"], line["mcid"]) for line in page.lines] == [
+                ("Figure", 7),
+                ("Figure", 9),
+                ("Figure", 9),
+            ]
 
     def test_mcids(self):
         path = os.path.join(HERE, "pdfs/mcid_example.pdf")
