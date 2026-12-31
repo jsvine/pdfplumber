@@ -301,8 +301,10 @@ class Test(unittest.TestCase):
         path = os.path.join(HERE, "pdfs/issue-598-example.pdf")
         with pdfplumber.open(path) as pdf:
             toc = pdf.table_of_contents
-            assert toc[0][0] == 1
-            assert toc[0][1].strip() == "What is Earth Science?"
+            assert [(entry[0], entry[1].strip()) for entry in toc] == [
+                (1, "What is Earth Science?"),
+                (2, "Nature of Science"),
+            ]
             assert pdf.pages[0].table_of_contents == toc
 
         no_outline_path = os.path.join(HERE, "pdfs/issue-140-example.pdf")
