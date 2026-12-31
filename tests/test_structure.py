@@ -963,6 +963,15 @@ class TestClass(unittest.TestCase):
         with self.assertRaises(IndexError):
             _ = stree.element_bbox(table)
 
+    def test_element_bbox_with_laparams(self):
+        path = os.path.join(HERE, "pdfs/pdf_structure.pdf")
+        with pdfplumber.open(path, laparams={}) as pdf:
+            for page in (None, pdf.pages[0]):
+                with self.subTest(page=page):
+                    tree = PDFStructTree(pdf, page)
+                    row = next(tree.find_all("TR"))
+                    assert tree.element_bbox(row) == (56.8, 495.9, 328.312, 507.9)
+
 
 class TestUnparsed(unittest.TestCase):
     """Test handling of PDFs with unparsed pages."""
