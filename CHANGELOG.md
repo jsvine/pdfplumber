@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Fix `PDFStructTree.element_bbox()` raising `KeyError` for elements without an explicit bounding box when a PDF is opened with `laparams`.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
