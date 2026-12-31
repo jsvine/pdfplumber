@@ -43,6 +43,8 @@ pdfplumber background-checks.pdf > background-checks.csv
 
 The output will be a CSV containing info about every character, line, and rectangle in the PDF.
 
+To read a PDF from standard input, use `-` as the filename, e.g., `cat background-checks.pdf | pdfplumber --format text -`.
+
 ### Options
 
 | Argument | Description |
@@ -577,6 +579,7 @@ Many thanks to the following users who've contributed ideas, features, and fixes
 - [Sebastian Cao](https://github.com/cycsmail)
 - [Kaspar Naraghi](https://github.com/kaninaba94)
 - [Siddharth Gaur](https://github.com/siddharthgaur1)
+- [@jasonzFong](https://github.com/jasonzFong)
 
 ## Contributing
 

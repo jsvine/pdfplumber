@@ -3,7 +3,10 @@ import argparse
 import json
 import sys
 from collections import defaultdict, deque
+from contextlib import ExitStack
 from itertools import chain
+from shutil import copyfileobj
+from tempfile import TemporaryFile
 from typing import Any, DefaultDict, Dict, List
 
 from .pdf import PDF
@@ -95,7 +98,18 @@ def add_text_to_mcids(pdf: PDF, data: List[Dict[str, Any]]) -> None:
 def main(args_raw: List[str] = sys.argv[1:]) -> None:
     args = parse_args(args_raw)
 
-    with PDF.open(args.infile, pages=args.pages, laparams=args.laparams) as pdf:
+    with ExitStack() as stack:
+        infile = args.infile
+        if infile is not None and not infile.seekable():
+            # pdfminer needs random access to the PDF's cross-reference data.
+            tmp = stack.enter_context(TemporaryFile())
+            copyfileobj(infile, tmp)
+            tmp.seek(0)
+            infile = tmp
+
+        pdf = stack.enter_context(
+            PDF.open(infile, pages=args.pages, laparams=args.laparams)
+        )
         if args.structure:
             print(json.dumps(pdf.structure_tree, indent=args.indent))
         elif args.structure_text:
