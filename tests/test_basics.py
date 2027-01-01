@@ -48,6 +48,19 @@ class Test(unittest.TestCase):
         assert id(self.pdf_2._curve_edges) == id(self.pdf_2.curve_edges)
         assert id(self.pdf.pages[0]._layout) == id(self.pdf.pages[0].layout)
 
+    def test_collect_chars_across_pages(self):
+        class PageChars(list):
+            def __radd__(self, previous):
+                raise AssertionError("Concatenation copies all previous pages' chars")
+
+        path = os.path.join(HERE, "pdfs/pdffill-demo.pdf")
+        with pdfplumber.open(path, pages=[1, 2]) as pdf:
+            first, second = pdf.pages
+            second.objects["char"] = PageChars(second.chars)
+            expected = [*first.chars, *second.chars]
+            assert pdf.chars == expected
+            assert pdf.chars is not first.chars
+
     def test_annots(self):
         pdf = self.pdf_2
         assert len(pdf.annots)
