@@ -175,8 +175,8 @@ class PDF(Container):
             return self._objects
         all_objects: Dict[str, T_obj_list] = {}
         for p in self.pages:
-            for kind in p.objects.keys():
-                all_objects[kind] = all_objects.get(kind, []) + p.objects[kind]
+            for kind, objs in p.objects.items():
+                all_objects.setdefault(kind, []).extend(objs)
         self._objects: Dict[str, T_obj_list] = all_objects
         return self._objects
 

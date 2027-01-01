@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Avoid repeatedly copying objects from earlier pages when collecting `PDF.objects` on multi-page documents. ([#1512](https://github.com/jsvine/pdfplumber/issues/1512))
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
