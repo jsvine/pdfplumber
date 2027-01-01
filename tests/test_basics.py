@@ -48,18 +48,46 @@ class Test(unittest.TestCase):
         assert id(self.pdf_2._curve_edges) == id(self.pdf_2.curve_edges)
         assert id(self.pdf.pages[0]._layout) == id(self.pdf.pages[0].layout)
 
-    def test_collect_chars_across_pages(self):
-        class PageChars(list):
+    def test_collect_objects_once(self):
+        copied = 0
+
+        class PageObjects(list):
+            def __iter__(self):
+                nonlocal copied
+                for obj in super().__iter__():
+                    copied += 1
+                    yield obj
+
             def __radd__(self, previous):
-                raise AssertionError("Concatenation copies all previous pages' chars")
+                nonlocal copied
+                copied += len(previous)
+                return [*previous, *self]
 
         path = os.path.join(HERE, "pdfs/pdffill-demo.pdf")
-        with pdfplumber.open(path, pages=[1, 2]) as pdf:
-            first, second = pdf.pages
-            second.objects["char"] = PageChars(second.chars)
-            expected = [*first.chars, *second.chars]
-            assert pdf.chars == expected
-            assert pdf.chars is not first.chars
+        with pdfplumber.open(path) as pdf:
+            total = 0
+            for page in pdf.pages:
+                for kind, objs in page.objects.items():
+                    total += len(objs)
+                    page.objects[kind] = PageObjects(objs)
+            assert sum(map(len, pdf.objects.values())) == total
+            assert copied == total
+
+    def test_document_lists_are_independent_of_pages(self):
+        path = os.path.join(HERE, "pdfs/pdffill-demo.pdf")
+        with pdfplumber.open(path) as pdf:
+            for kind in ("char", "line", "rect", "curve", "image"):
+                page_lists = [p.objects[kind] for p in pdf.pages if kind in p.objects]
+                snapshots = [objs.copy() for objs in page_lists]
+                expected = [obj for objs in snapshots for obj in objs]
+                collected = pdf.objects[kind]
+                assert collected == expected
+                assert all(collected is not objs for objs in page_lists)
+
+                collected.clear()
+                pdf.flush_cache(["_objects"])
+                assert page_lists == snapshots
+                assert pdf.objects[kind] == expected
 
     def test_annots(self):
         pdf = self.pdf_2
