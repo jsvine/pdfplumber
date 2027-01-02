@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Keep rectangle outlines aligned with their bounding boxes when drawing on page images at resolutions other than 72 dpi.
+
 ## [0.11.11] — 2026-11-20
 
 ### Fixed
