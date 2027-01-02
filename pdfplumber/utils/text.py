@@ -622,12 +622,15 @@ class WordExtractor:
                 yield from start_next_word(char)
                 yield from start_next_word(None)
 
-            elif current_word and self.char_begins_new_word(
-                current_word[-1],
-                char,
-                direction,
-                x_tolerance=(xt if xtr is None else xtr * current_word[-1]["size"]),
-                y_tolerance=(yt if ytr is None else ytr * current_word[-1]["size"]),
+            elif current_word and (
+                any(char[attr] != current_word[-1][attr] for attr in self.extra_attrs)
+                or self.char_begins_new_word(
+                    current_word[-1],
+                    char,
+                    direction,
+                    x_tolerance=(xt if xtr is None else xtr * current_word[-1]["size"]),
+                    y_tolerance=(yt if ytr is None else ytr * current_word[-1]["size"]),
+                )
             ):
                 yield from start_next_word(char)
 
@@ -664,8 +667,7 @@ class WordExtractor:
     def iter_extract_tuples(
         self, chars: T_obj_iter
     ) -> Generator[Tuple[T_obj, T_obj_list], None, None]:
-        grouping_key = itemgetter("upright", *self.extra_attrs)
-        grouped_chars = itertools.groupby(chars, grouping_key)
+        grouped_chars = itertools.groupby(chars, itemgetter("upright"))
 
         for keyvals, char_group in grouped_chars:
             line_groups = (
