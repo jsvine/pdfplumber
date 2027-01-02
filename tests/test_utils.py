@@ -240,6 +240,35 @@ class Test(unittest.TestCase):
                 extra_attrs=["non_stroking_color", "fontname"],
             )
 
+    def test_extra_attrs_preserve_line_order(self):
+        def make_char(text, fontname, x0, top):
+            return {
+                "text": text,
+                "fontname": fontname,
+                "size": 10,
+                "upright": True,
+                "x0": x0,
+                "x1": x0 + 5,
+                "top": top,
+                "bottom": top + 10,
+                "doctop": top,
+                "y0": 100 - top - 10,
+                "y1": 100 - top,
+                "width": 5,
+                "height": 10,
+            }
+
+        # Same content order as a page that draws two font runs down the page:
+        # the first run has a word on each of two lines, then the second run.
+        chars = [
+            make_char("A", "F1", 0, 10),
+            make_char("C", "F1", 0, 30),
+            make_char("B", "F2", 20, 10),
+            make_char("D", "F2", 20, 30),
+        ]
+        words = utils.extract_words(chars, extra_attrs=["fontname"])
+        assert [w["text"] for w in words] == ["A", "B", "C", "D"]
+
     def test_extract_words_punctuation(self):
         path = os.path.join(HERE, "pdfs/test-punkt.pdf")
         with pdfplumber.open(path) as pdf:
