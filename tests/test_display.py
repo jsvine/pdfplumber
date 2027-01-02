@@ -36,12 +36,19 @@ class Test(unittest.TestCase):
         self.im.draw_hlines([10])
 
     def test_draw_rect_stroke_at_different_resolutions(self):
-        for scale in (1, 3):
+        # At 72 dpi, the fractional box would be a pixel off if its coordinates
+        # were rounded before the inset.
+        for scale, x0, start, end in (
+            (1, 10, 10, 20),
+            (3, 10, 30, 60),
+            (1, 10.75, 11, 21),
+            (3, 10.75, 32, 62),
+        ):
             im = self.pdf.pages[0].to_image(resolution=72 * scale)
-            im.draw_rect((10, 10, 20, 20), stroke="red", stroke_width=3)
+            im.draw_rect((x0, x0, x0 + 10, x0 + 10), stroke="red", stroke_width=3)
 
             # The outline should cover the outer three pixels on each side.
-            start, mid, end = 10 * scale, 15 * scale, 20 * scale
+            mid = 15 * scale
             expected = list(range(start, start + 3)) + list(range(end - 3, end))
             pixels = im.annotated.load()
             red = (255, 0, 0)
